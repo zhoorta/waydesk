@@ -434,8 +434,33 @@ impl Handler {
 struct SigningIn {
     handler: Handler,
     drawn: u64,
-    whole: bool,
+    since: std::time::Instant,
+    /// The graphics pipeline's surface and encoder, when the client opened one. The session takes over the surface.
+    out: Option<egfx::Out>,
+    encoder: Option<encode::H264>,
+    /// The whole screen has gone out as bitmaps (a client without the pipeline then gets only the form).
+    bitmaps_started: bool,
     session: Option<Updates>,
+}
+
+impl SigningIn {
+    /// One picture of the whole screen as a keyframe on the pipeline; false when the client takes no H.264.
+    fn send_h264(&mut self, st: Arc<egfx::EgfxState>, tuning: encode::Tuning, p: &greeter::Picture) -> anyhow::Result<bool> {
+        let out = self.out.get_or_insert_with(|| egfx::Out::new(st, p.w, p.h));
+        if matches!(out.prepare()?, egfx::Prepare::Unsupported) {
+            return Ok(false);
+        }
+        if self.encoder.is_none() {
+            self.encoder = Some(encode::H264::new(p.w, p.h, tuning)?);
+        }
+        let encoder = self.encoder.as_mut().context("no encoder")?;
+        encoder.force_keyframe();
+        let (w, h) = (usize::from(p.w), usize::from(p.h));
+        if let Some(data) = encoder.encode(&p.data, w, h)? {
+            out.send_encoded(&data, capture::Rect { x: 0, y: 0, w: p.w.into(), h: p.h.into() }, tuning.max_qp.clamp(1, 51))?;
+        }
+        Ok(true)
+    }
 }
 
 #[async_trait::async_trait]
@@ -448,10 +473,22 @@ impl RdpServerDisplayUpdates for SigningIn {
             }
             if self.handler.slot.link().is_some() && !self.handler.slot.signing_in() {
                 let mut handler = self.handler.clone();
-                self.session = Some(handler.session_updates()?);
+                let mut session = handler.session_updates()?;
+                if let (Some(link), Some(out)) = (session.egfx.as_mut(), self.out.take()) {
+                    link.out = out;
+                }
+                self.encoder = None;
+                self.session = Some(session);
                 if let Some(layout) = self.handler.slot.early_layout.lock().unwrap().take() {
                     handler.request_layout(layout);
                 }
+                continue;
+            }
+            // A client that uses the graphics pipeline (mstsc does) shows nothing sent as plain bitmaps once it is open: wait for it,
+            // as the session's picture does.
+            let pipeline = self.handler.egfx.as_ref().filter(|(st, _)| st.is_ready()).map(|(st, t)| (st.clone(), *t));
+            if pipeline.is_none() && self.handler.egfx.is_some() && self.since.elapsed() < std::time::Duration::from_secs(4) {
+                tokio::time::sleep(std::time::Duration::from_millis(50)).await;
                 continue;
             }
             let picture = {
@@ -461,11 +498,16 @@ impl RdpServerDisplayUpdates for SigningIn {
                     info!("login screen: too many wrong attempts; closing this connection");
                     return Ok(None);
                 }
-                (g.revision != self.drawn).then(|| (g.revision, g.draw(self.whole)))
+                (g.revision != self.drawn).then(|| (g.revision, g.draw(pipeline.is_some() || !self.bitmaps_started)))
             };
             if let Some((revision, p)) = picture {
                 self.drawn = revision;
-                self.whole = false;
+                if let Some((st, tuning)) = pipeline {
+                    if self.send_h264(st, tuning, &p)? {
+                        continue;
+                    }
+                }
+                self.bitmaps_started = true;
                 return Ok(Some(DisplayUpdate::Bitmap(BitmapUpdate {
                     x: p.x,
                     y: p.y,
@@ -575,7 +617,7 @@ impl RdpServerDisplay for Handler {
 
     async fn updates(&mut self) -> anyhow::Result<Box<dyn RdpServerDisplayUpdates>> {
         if self.slot.signing_in() {
-            return Ok(Box::new(SigningIn { handler: self.clone(), drawn: 0, whole: true, session: None }));
+            return Ok(Box::new(SigningIn { handler: self.clone(), drawn: 0, since: std::time::Instant::now(), out: None, encoder: None, bitmaps_started: false, session: None }));
         }
         Ok(Box::new(self.session_updates()?))
     }

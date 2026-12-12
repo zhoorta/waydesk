@@ -216,6 +216,15 @@ the connection" for `--max-active-users`; FreeRDP shows it, tested; other client
    host whose users do not trust each other, consider mounting `/proc` with `hidepid=invisible` (and `gid=` of a group for the administrators), and test the
    desktop sessions (polkit, Flatpak, logind) thoroughly before relying on it: it hides processes from services that expect to see them.
 
+**Windows' `mstsc`.** Without NLA, `mstsc` sends no password unless it already has one saved, and waits for the server to ask. Two ways in:
+
+- **Save the password on the client.** Allow `mstsc` to save the credentials, or store them first with
+  `cmdkey /generic:TERMSRV/SERVER /user:NAME /pass` (`SERVER` as it is typed in `mstsc`). A saved password is sent while
+  connecting and the desktop opens directly; nothing changes on the server.
+- **A login screen on the server**, off by default: `WAYDESK_LOGIN_SCREEN=on` in `/etc/default/waydesk` (or `--login-screen`), then
+  restart `waydesk`. It appears only for a client that connects with an empty password, checks it like any other login, and no
+  session starts before that.
+
 ## Who may log in
 
 Members of the group `waydesk-users` (the package makes it, and on a first install adds the account that ran the installation):

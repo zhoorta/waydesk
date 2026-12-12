@@ -29,6 +29,8 @@ DIR=${VM_DIR:-$HOME/vm/$NAME}
 IMAGES="$HOME/vm-images"
 IMAGE="$IMAGES/debian-13-genericcloud-$ARCH.qcow2"
 KEY="$HOME/.ssh/id_ed25519_sway_rdp_vm"
+# Sockets stay on the internal disk: the VM directory may be on a filesystem that cannot hold them (exFAT).
+SOCKS="$HOME/.cache/waydesk-vm/$NAME"
 HERE=$(cd "$(dirname "$0")" && pwd)
 CPUS=${CPUS:-4}
 RAM=${RAM:-4096}
@@ -56,7 +58,8 @@ wait_ssh() {
 start() {
     running && { echo "already running (pid $(cat "$DIR/qemu.pid"))"; return 0; }
     [ -f "$DIR/disk.qcow2" ] || { echo "no VM here yet: run create" >&2; return 1; }
-    rm -f "$DIR/console.sock" "$DIR/monitor.sock"
+    mkdir -p "$SOCKS"
+    rm -f "$SOCKS/console.sock" "$SOCKS/monitor.sock"
     if [ "$ARCH" = arm64 ]; then
         set -- qemu-system-aarch64 -M virt,gic-version=3 -accel hvf -cpu host \
             -drive if=pflash,format=raw,file="$QEMU_SHARE/edk2-aarch64-code.fd",readonly=on \
@@ -69,15 +72,15 @@ start() {
         -drive file="$DIR/seed.iso",if=virtio,format=raw,media=cdrom,readonly=on \
         -netdev user,id=n0,hostfwd=tcp:127.0.0.1:$SSH_PORT-:22,hostfwd=tcp:127.0.0.1:$RDP_PORT-:3389 -device virtio-net-pci,netdev=n0 \
         -device virtio-rng-pci \
-        -chardev socket,id=ser0,path="$DIR/console.sock",server=on,wait=off,logfile="$DIR/console.log" -serial chardev:ser0 \
-        -monitor unix:"$DIR/monitor.sock",server,nowait \
+        -chardev socket,id=ser0,path="$SOCKS/console.sock",server=on,wait=off,logfile="$DIR/console.log" -serial chardev:ser0 \
+        -monitor unix:"$SOCKS/monitor.sock",server,nowait \
         -display none -daemonize -pidfile "$DIR/qemu.pid"
 }
 
 stop() {
     running || { echo "not running"; return 0; }
     pid=$(cat "$DIR/qemu.pid")
-    printf 'system_powerdown\n' | nc -U -w 2 "$DIR/monitor.sock" >/dev/null 2>&1 || true
+    printf 'system_powerdown\n' | nc -U -w 2 "$SOCKS/monitor.sock" >/dev/null 2>&1 || true
     for _ in $(seq 1 30); do kill -0 "$pid" 2>/dev/null || { echo "stopped"; return 0; }; sleep 1; done
     echo "no shutdown in 30 s: killing it" >&2
     kill "$pid" 2>/dev/null || true
@@ -110,7 +113,7 @@ case "${1:-}" in
     stop) stop ;;
     status) if running; then echo "running (pid $(cat "$DIR/qemu.pid")), ssh: $(vm_ssh true 2>/dev/null && echo up || echo no)"; else echo "stopped"; fi ;;
     ssh) shift; vm_ssh "$@" ;;
-    console) exec nc -U "$DIR/console.sock" ;;
+    console) exec nc -U "$SOCKS/console.sock" ;;
     destroy) stop; rm -rf "$DIR"; echo "deleted $DIR" ;;
     *) sed -n '2,15p' "$0"; exit 1 ;;
 esac
