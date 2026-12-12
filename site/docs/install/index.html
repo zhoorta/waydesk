@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Install a Linux RDP desktop on Debian 13, Ubuntu 26.04 or Arch · Waydesk</title>
-<meta name="description" content="Install Waydesk on Debian 13, Ubuntu 26.04 or Arch Linux, make the first administrator, connect, and add more people. About ten minutes from a fresh server.">
+<title>Install Waydesk on Debian, Ubuntu, Arch Linux or Fedora · Waydesk</title>
+<meta name="description" content="Install Waydesk on Debian 13, Ubuntu 26.04, Arch Linux or Fedora 44, make the first administrator, connect, and add more people. About ten minutes from a fresh server.">
 <link rel="canonical" href="https://waydesk.dev/docs/install/">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta name="theme-color" content="#06121c">
-<meta property="og:title" content="Install a Linux RDP desktop on Debian 13, Ubuntu 26.04 or Arch · Waydesk">
-<meta property="og:description" content="Install Waydesk on Debian 13, Ubuntu 26.04 or Arch Linux, make the first administrator, connect, and add more people. About ten minutes from a fresh server.">
+<meta property="og:title" content="Install Waydesk on Debian, Ubuntu, Arch Linux or Fedora · Waydesk">
+<meta property="og:description" content="Install Waydesk on Debian 13, Ubuntu 26.04, Arch Linux or Fedora 44, make the first administrator, connect, and add more people. About ten minutes from a fresh server.">
 <meta property="og:url" content="https://waydesk.dev/docs/install/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Waydesk">
@@ -19,8 +19,8 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Install a Linux RDP desktop on Debian 13, Ubuntu 26.04 or Arch · Waydesk">
-<meta name="twitter:description" content="Install Waydesk on Debian 13, Ubuntu 26.04 or Arch Linux, make the first administrator, connect, and add more people. About ten minutes from a fresh server.">
+<meta name="twitter:title" content="Install Waydesk on Debian, Ubuntu, Arch Linux or Fedora · Waydesk">
+<meta name="twitter:description" content="Install Waydesk on Debian 13, Ubuntu 26.04, Arch Linux or Fedora 44, make the first administrator, connect, and add more people. About ten minutes from a fresh server.">
 <meta name="twitter:image" content="https://waydesk.dev/og.jpg">
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Waydesk", "item": "https://waydesk.dev/"}, {"@type": "ListItem", "position": 2, "name": "Documentation", "item": "https://waydesk.dev/docs/"}, {"@type": "ListItem", "position": 3, "name": "Install and first login", "item": "https://waydesk.dev/docs/install/"}]}</script>
 <link rel="stylesheet" href="/style.css">
@@ -30,9 +30,11 @@
 <header>
   <a class="logo" href="/"><img src="/logo-dark.svg" alt="Waydesk" width="159" height="35"></a>
   <nav aria-label="Site">
-    <a href="/">home</a>
-    <a href="/docs/" aria-current="page">documentation</a>
-    <a class="gh" href="https://github.com/zhoorta/waydesk"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>github</a>
+    <a href="/#desktops">Desktops</a>
+    <a href="/#portal">Portal</a>
+    <a href="/#performance">Performance</a>
+    <a href="/docs/" aria-current="page">Documentation</a>
+    <a class="gh" href="https://github.com/zhoorta/waydesk"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a>
   </nav>
 </header>
 <div class="docs">
@@ -40,7 +42,7 @@
 <nav aria-label="Documentation">
 <h2>Get started</h2>
 <ul>
-<li><a href="/docs/install/" aria-current="page">Install</a><ul><li><a href="#see-it-first">See it first</a></li><li><a href="#install">Install</a></li><li><a href="#on-arch-linux">On Arch Linux</a></li><li><a href="#the-first-administrator">The first administrator</a></li><li><a href="#connect">Connect</a></li><li><a href="#see-what-it-does">See what it does</a></li><li><a href="#what-is-included">What is included</a></li><li><a href="#add-more-people">Add more people</a></li></ul></li>
+<li><a href="/docs/install/" aria-current="page">Install</a><ul><li><a href="#see-it-first">See it first</a></li><li><a href="#install">Install</a></li><li><a href="#on-arch-linux">On Arch Linux</a></li><li><a href="#on-fedora-44">On Fedora 44</a></li><li><a href="#the-first-administrator">The first administrator</a></li><li><a href="#connect">Connect</a></li><li><a href="#see-what-it-does">See what it does</a></li><li><a href="#what-is-included">What is included</a></li><li><a href="#add-more-people">Add more people</a></li></ul></li>
 <li><a href="/docs/connect/">Connect</a></li>
 <li><a href="/docs/clients/">RDP clients</a></li>
 <li><a href="/docs/vpn/">VPN and security</a></li>
@@ -85,7 +87,8 @@
 </section>
 <section id="install">
 <h2>Install</h2>
-<p>Packages come from a signed apt repository. The first download cannot be verified by the repository itself, so compare its key with the fingerprint printed on the <a href="/#install">home page</a> before trusting it.</p>
+<p>Packages come from a signed apt repository. The first download cannot be verified by the repository itself, so compare the key with this fingerprint (ed25519, expires 2029-10-21) before trusting it. If it differs, stop and report it.</p>
+<div class="fp">C646 72B2 5ECD 4773 196C&nbsp; 3958 9D8E 8874 E676 17F4</div>
 <pre><code><span class="p">$</span> curl -fsSLO https://waydesk.dev/apt/waydesk-repo.deb
 <span class="p">$</span> sudo apt install ./waydesk-repo.deb
 <span class="p">$</span> gpg --show-keys --with-fingerprint /usr/share/keyrings/waydesk-archive-keyring.gpg
@@ -102,6 +105,13 @@
 <span class="p">$</span> sudo pacman -Syu waydesk-server
 <span class="p">$</span> sudo systemctl enable --now waydesk-helper.service waydesk.service</code></pre>
 <p>Then make the first administrator as below. What was tested on Arch, and what was not: <a href="/docs/desktops/#arch-linux">Other desktops</a>.</p>
+</section>
+<section id="on-fedora-44">
+<h2>On Fedora 44</h2>
+<p>Fedora has its own signed repository, with the same key: <code>dnf</code> asks to import it, so compare it with the fingerprint above. As on Arch, it installs the server and its sessions, without the Waydesk shell, launcher and dock.</p>
+<pre><code><span class="p">$</span> sudo curl -o /etc/yum.repos.d/waydesk.repo https://waydesk.dev/rpm/waydesk.repo
+<span class="p">$</span> sudo dnf install waydesk-server
+<span class="p">$</span> sudo systemctl enable --now waydesk-helper.service waydesk.service</code></pre>
 </section>
 <section id="the-first-administrator">
 <h2>The first administrator</h2>
@@ -161,7 +171,7 @@ The account should change it at once: Change password, in the desktop's power me
 <footer>
   <span>© 2026 StackCare</span>
   <a href="mailto:jose@stackcare.pt">jose@stackcare.pt</a>
-  <a class="gh" href="https://github.com/zhoorta/waydesk"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>github</a>
+  <a class="gh" href="https://github.com/zhoorta/waydesk"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a>
   <a href="https://github.com/zhoorta/waydesk/blob/main/CHANGELOG.md">changelog</a>
   <a href="https://stackcare.pt/en">commercial support: StackCare</a>
   <span>AGPL-3.0-or-later</span>

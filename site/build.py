@@ -158,7 +158,7 @@ GH = f'<a class="gh" href="https://github.com/zhoorta/waydesk">{GH_ICON}</a>'
 FOOT = f"""<footer>
   <span>\u00a9 2026 StackCare</span>
   <a href="mailto:jose@stackcare.pt">jose@stackcare.pt</a>
-  {GH}
+  {GH.replace("</svg>github", "</svg>GitHub")}
   <a href="https://github.com/zhoorta/waydesk/blob/main/CHANGELOG.md">changelog</a>
   <a href="https://stackcare.pt/en">commercial support: StackCare</a>
   <span>AGPL-3.0-or-later</span>
@@ -199,9 +199,11 @@ def shell(title, desc, url, body, kind="article", ld="", full_title=None):
 <header>
   <a class="logo" href="/"><img src="/logo-dark.svg" alt="Waydesk" width="159" height="35"></a>
   <nav aria-label="Site">
-    <a href="/">home</a>
-    <a href="/docs/"{' aria-current="page"' if url.startswith("/docs/") else ""}>documentation</a>
-    {GH}
+    <a href="/#desktops">Desktops</a>
+    <a href="/#portal">Portal</a>
+    <a href="/#performance">Performance</a>
+    <a href="/docs/"{' aria-current="page"' if url.startswith("/docs/") else ""}>Documentation</a>
+    {GH.replace("</svg>github", "</svg>GitHub")}
   </nav>
 </header>
 {body}

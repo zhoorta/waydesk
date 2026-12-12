@@ -4,6 +4,8 @@ What changed, newest first. The numbered releases are the ones in the apt reposi
 
 ## Unreleased
 
+**New home page.** waydesk.dev's home page is rewritten in a plainer engineering voice (British spelling), with a new title, descriptions, menu and social image. The install commands and key fingerprint are on the install page, which now covers Fedora.
+
 **Site and documentation.** waydesk.dev has a page for the portal (install, first sign-in, users, adding a server, reaching it from other machines, a reverse proxy, two-step sign-in) and a section for it on the home page, a Fedora 44 install block, and the status of 0.6.0 and of the RPM repository on the limits page. The wording of the site, `README.md` and the user-facing documents is now impersonal ("you", "your" and filler phrases removed); the port is described as listening on `127.0.0.1` only instead of "closed until opened".
 
 ## 2026-11-23 · 0.6.0

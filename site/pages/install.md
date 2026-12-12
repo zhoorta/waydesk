@@ -1,7 +1,7 @@
 title: Install and first login
 nav: Install
-seo_title: Install a Linux RDP desktop on Debian 13, Ubuntu 26.04 or Arch · Waydesk
-description: Install Waydesk on Debian 13, Ubuntu 26.04 or Arch Linux, make the first administrator, connect, and add more people. About ten minutes from a fresh server.
+seo_title: Install Waydesk on Debian, Ubuntu, Arch Linux or Fedora · Waydesk
+description: Install Waydesk on Debian 13, Ubuntu 26.04, Arch Linux or Fedora 44, make the first administrator, connect, and add more people. About ten minutes from a fresh server.
 ---
 From a fresh server to a desktop in about ten minutes: one package, one command to make the first administrator, and an RDP client. Everything below was run on a clean Debian 13 server.
 
@@ -17,7 +17,11 @@ From a fresh server to a desktop in about ten minutes: one package, one command 
 ```
 
 ## Install {bar: terminal}
-Packages come from a signed apt repository. The first download cannot be verified by the repository itself, so compare its key with the fingerprint printed on the [home page](/#install) before trusting it.
+Packages come from a signed apt repository. The first download cannot be verified by the repository itself, so compare the key with this fingerprint (ed25519, expires 2029-10-21) before trusting it. If it differs, stop and report it.
+
+```html
+<div class="fp">C646 72B2 5ECD 4773 196C&nbsp; 3958 9D8E 8874 E676 17F4</div>
+```
 
 ```console
 $ curl -fsSLO https://waydesk.dev/apt/waydesk-repo.deb
@@ -41,6 +45,15 @@ $ sudo systemctl enable --now waydesk-helper.service waydesk.service
 ```
 
 Then make the first administrator as below. What was tested on Arch, and what was not: [Other desktops](/docs/desktops/#arch-linux).
+
+## On Fedora 44 {bar: terminal}
+Fedora has its own signed repository, with the same key: `dnf` asks to import it, so compare it with the fingerprint above. As on Arch, it installs the server and its sessions, without the Waydesk shell, launcher and dock.
+
+```console
+$ sudo curl -o /etc/yum.repos.d/waydesk.repo https://waydesk.dev/rpm/waydesk.repo
+$ sudo dnf install waydesk-server
+$ sudo systemctl enable --now waydesk-helper.service waydesk.service
+```
 
 ## The first administrator {bar: terminal}
 There is no default account or password. `waydesk-setup-admin` makes the first administrator, the account that connects over RDP and manages the others:

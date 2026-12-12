@@ -156,7 +156,7 @@ pre code { background: none; border: 0; padding: 0; font-size: inherit; }
 .cap i:nth-child(3):hover { background: #f2b8b5; color: #400; }
 
 /* the top of the page */
-.hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: var(--s5); align-items: center; margin: var(--s6) 0 var(--s4); }
+.hero { margin: var(--s7) 0 var(--s4); max-width: 70ch; }
 .small { font-size: var(--fs-s); color: var(--muted); }
 .note { color: var(--muted); font-size: var(--fs-s); margin: var(--s2) 0 0; }
 .shot img { display: block; width: 100%; height: auto; border-radius: var(--r-win); box-shadow: 16px 24px 50px rgba(0, 0, 0, .7), 4px 6px 14px rgba(0, 0, 0, .5); }
@@ -228,15 +228,11 @@ footer a.gh { display: inline-flex; align-items: center; gap: var(--s2); }
   nav { flex-wrap: nowrap; white-space: nowrap; gap: var(--s1) var(--s3); }
 }
 
-@media (max-width: 1000px) {
-  .hero { grid-template-columns: minmax(0, 1fr); }
-}
 @media (max-width: 860px) {
   h1 { font-size: 26px; }
 }
 @media (max-width: 560px) {
   .win > .body { padding: var(--s3); }
-  .hero pre { white-space: pre-wrap; overflow-wrap: anywhere; }
   dl.refold { grid-template-columns: 1fr; }
   dl.refold dd { margin-bottom: var(--s2); }
   nav { margin-left: 0; }
@@ -345,7 +341,7 @@ blockquote { margin: var(--s3) 0; padding: var(--s2) var(--s3); border-left: 3px
 .demo { margin: var(--s3) 0 var(--s5); max-width: 1000px; }
 .demo video { display: block; width: 100%; height: auto; border-radius: var(--r-win); box-shadow: 16px 24px 48px rgba(0, 0, 0, .45); background: #1d1a2e; }
 .demo figcaption { margin-top: var(--s2); }
-#who .grid, #portal + .grid { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+#portal + .grid, #use-cases + .grid { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
 
 /* no script on the site (its policy forbids it): on a narrow screen the sidebar is a short wrapped list */
 @media (max-width: 860px) {
@@ -355,7 +351,6 @@ blockquote { margin: var(--s3) 0; padding: var(--s2) var(--s3); border-left: 3px
   .side a { border-left: 0; padding: 2px 0; }
 }
 
-#apps + .grid { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
 .lede { max-width: 56ch; }
 
 /* running text in the system's sans-serif; the monospace is kept for headings, code, navigation and the install box (class="sans" on <body>) */
@@ -377,16 +372,24 @@ body.sans code, body.sans pre, body.sans pre * { font-family: var(--mono); font-
 .gtext .body p { margin-top: var(--s2); }
 body.sans .gtext pre, body.sans .gtext pre * { font-size: 11px; }
 
-/* On the home page the cards of Who it is for, the portal, the memory and speed cards, the shared model and the applications are boxes, like the desktop tiles
-   (the documentation keeps its flat cards). */
-#who .win.card, #fast + .grid .win.card, #ai + .grid .win.card, #apps + .grid .win.card, #portal + .grid .win.card {
+/* On the home page the cards of the portal and the use cases are boxes, like the desktop tiles (the documentation keeps its flat cards). */
+#portal + .grid .win.card, #use-cases + .grid .win.card {
   background: var(--panel);
   backdrop-filter: blur(10px);
   border: 1px solid rgba(255, 255, 255, .11);
   border-radius: var(--r-win);
   box-shadow: var(--shadow);
 }
-#who .win.card > .body, #fast + .grid .win.card > .body, #ai + .grid .win.card > .body, #apps + .grid .win.card > .body, #portal + .grid .win.card > .body { padding: var(--s4); }
+#portal + .grid .win.card > .body, #use-cases + .grid .win.card > .body { padding: var(--s4); }
+.band ul { max-width: 70ch; padding-left: var(--s4); color: var(--muted); }
+.band .gallery { margin: var(--s4) 0; }
+
+/* the buttons under the opening text */
+.actions { display: flex; flex-wrap: wrap; gap: var(--s3); margin: var(--s4) 0; }
+.btn { padding: var(--s2) var(--s4); border: 1px solid rgba(255, 255, 255, .25); border-radius: var(--r-pill); color: var(--fg); text-decoration: none; font-size: var(--fs-s); }
+.btn:hover { border-color: var(--copper); color: var(--copper); }
+.btn.primary { background: var(--copper); border-color: var(--copper); color: #111; font-weight: 700; }
+.btn.primary:hover { color: #111; filter: brightness(1.1); }
 
 /* The architecture page: the three components are panels, with what they may do in the title bar (the documentation's other cards stay flat). */
 .doc .grid.panels .win.card { background: var(--panel); backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, .11); border-radius: var(--r-win); box-shadow: var(--shadow); padding-left: 0; }
