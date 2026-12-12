@@ -67,7 +67,7 @@ impl SoundServerFactory for Factory {
             child: None,
             previous_sink: None,
             slot: self.slot.clone(),
-            remote: None,
+            remote: Arc::default(),
         })
     }
 }
@@ -80,7 +80,20 @@ struct Handler {
     previous_sink: Option<String>,
     slot: Option<Arc<Slot>>,
     /// The session whose sound is relayed.
-    remote: Option<Arc<Link>>,
+    remote: Arc<Mutex<Option<Arc<Link>>>>,
+}
+
+/// Sends the session's speaker to the client.
+fn relay(link: Arc<Link>, sender: Arc<Mutex<Option<UnboundedSender<ServerEvent>>>>, remote: &Mutex<Option<Arc<Link>>>) {
+    let t0 = std::time::Instant::now();
+    link.set_audio_sink(Some(Box::new(move |pcm| {
+        if let Some(tx) = sender.lock().unwrap().as_ref() {
+            let _ = tx.send(ServerEvent::Rdpsnd(RdpsndServerMessage::Wave(pcm, t0.elapsed().as_millis() as u32)));
+        }
+    })));
+    link.send(Down::AudioOn);
+    info!("sound: relaying the session speaker");
+    *remote.lock().unwrap() = Some(link);
 }
 
 impl std::fmt::Debug for Handler {
@@ -114,19 +127,20 @@ impl RdpsndServerHandler for Handler {
 
     fn start(&mut self, _format: &NegotiatedFormat) -> Result<(), Box<dyn RdpsndError>> {
         if let Some(slot) = &self.slot {
+            // At the login screen: the sound starts when someone has signed in.
+            if slot.link().is_none() && slot.signing_in() {
+                let (slot, sender, remote) = (slot.clone(), self.sender.clone(), self.remote.clone());
+                tokio::spawn(async move {
+                    if let Some(link) = slot.when_linked().await {
+                        relay(link, sender, &remote);
+                    }
+                });
+                return Ok(());
+            }
             let Some(link) = slot.link() else {
                 return Err(Box::new(io::Error::other("sound: no session yet")) as Box<dyn RdpsndError>);
             };
-            let sender = self.sender.clone();
-            let t0 = std::time::Instant::now();
-            link.set_audio_sink(Some(Box::new(move |pcm| {
-                if let Some(tx) = sender.lock().unwrap().as_ref() {
-                    let _ = tx.send(ServerEvent::Rdpsnd(RdpsndServerMessage::Wave(pcm, t0.elapsed().as_millis() as u32)));
-                }
-            })));
-            link.send(Down::AudioOn);
-            info!("sound: relaying the session speaker");
-            self.remote = Some(link);
+            relay(link, self.sender.clone(), &self.remote);
             return Ok(());
         }
         let previous = pactl(&["get-default-sink"]).ok().map(|s| s.trim().to_owned()).filter(|s| !s.is_empty() && s != SINK);
@@ -167,7 +181,7 @@ impl RdpsndServerHandler for Handler {
     }
 
     fn stop(&mut self) {
-        if let Some(link) = self.remote.take() {
+        if let Some(link) = self.remote.lock().unwrap().take() {
             link.send(Down::AudioOff);
             link.set_audio_sink(None);
         }

@@ -44,6 +44,8 @@ wayland-protocols-wlr = { version = "0.3", features = ["client"] }
 wayland-protocols-misc = { version = "0.3", features = ["client"] }
 xkbcommon = "0.9"
 async-trait = "0.1"
+# The letters of the login screen (src/greeter.rs): an 8x8 bitmap font, public domain glyphs.
+font8x8 = "0.3"
 tokio = { version = "1", features = ["macros", "rt", "sync", "time", "net", "io-util", "signal"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }

@@ -30,6 +30,7 @@ mod gateway;
 mod gpu;
 mod gpuplace;
 mod gpuroles;
+mod greeter;
 mod helper;
 mod helperclient;
 mod input;
@@ -236,6 +237,13 @@ struct Slot {
     helper: Option<Arc<helperclient::HelperConn>>,
     /// Why the helper refused a new session (`proto::REFUSED_*`), 0 when it did not.
     refused: AtomicU8,
+    /// The login screen, while a client that sent no password has not signed in yet (see greeter.rs).
+    greeter: Mutex<Option<greeter::Greeter>>,
+    greeter_changed: tokio::sync::Notify,
+    /// The latest display layout of a client still at the login screen.
+    early_layout: Mutex<Option<ironrdp_displaycontrol::pdu::DisplayControlMonitorLayout>>,
+    /// The connection is over.
+    closed: AtomicBool,
 }
 
 impl Slot {
@@ -249,11 +257,31 @@ impl Slot {
             wanted: Mutex::new(None),
             applying: AtomicBool::new(false),
             refused: AtomicU8::new(0),
+            greeter: Mutex::new(None),
+            greeter_changed: tokio::sync::Notify::new(),
+            early_layout: Mutex::new(None),
+            closed: AtomicBool::new(false),
         }
     }
 
     fn link(&self) -> Option<Arc<Link>> {
         self.link.lock().unwrap().clone()
+    }
+
+    /// Whether the client is still at the login screen.
+    fn signing_in(&self) -> bool {
+        self.greeter.lock().unwrap().is_some()
+    }
+
+    /// The session, once someone who is at the login screen has signed in; `None` when the connection ends first.
+    async fn when_linked(&self) -> Option<Arc<Link>> {
+        while !self.closed.load(Ordering::Acquire) {
+            if let Some(link) = self.link() {
+                return Some(link);
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+        }
+        None
     }
 }
 
@@ -316,25 +344,36 @@ impl Handler {
     }
 }
 
-#[async_trait::async_trait]
-impl RdpServerDisplay for Handler {
-    async fn size(&mut self) -> DesktopSize {
-        match self.slot.link() {
-            Some(l) => {
-                let (width, height) = l.size();
-                DesktopSize { width, height }
+impl Handler {
+    /// The picture of the connection's session, for the client.
+    fn session_updates(&self) -> anyhow::Result<Updates> {
+        let link = self.slot.link().context("no session for this connection")?;
+        // New connection: the client has nothing yet, and drops what it is sent before it is ready.
+        // Ask for the whole picture a few times while it comes up (the DisplayControl layout below is the real signal).
+        link.send(Down::RequestFull);
+        let timers = link.clone();
+        tokio::spawn(async move {
+            for secs in [1u64, 2, 4, 8] {
+                tokio::time::sleep(std::time::Duration::from_secs(secs)).await;
+                timers.send(Down::RequestFull);
             }
-            None => DesktopSize { width: 1680, height: 1050 },
+        });
+        let size = link.size();
+        // After a resize the session starts again from zero credits (frames in flight died with the reactivation) and
+        // the channel stays up, so nothing grants new ones: without this a still picture never gets going again.
+        // A new connection gets its first credits when the channel reports ready.
+        if let Some((st, _)) = &self.egfx {
+            if st.is_ready() {
+                st.reset_credits();
+            }
         }
+        let egfx = self.egfx.as_ref().map(|(st, _)| EgfxLink { st: st.clone(), out: egfx::Out::new(st.clone(), size.0, size.1) });
+        let max_qp = self.egfx.as_ref().map_or(0, |(_, t)| t.max_qp.clamp(1, 51));
+        Ok(Updates { link, egfx, start: std::time::Instant::now(), size, mode: Mode::Undecided, max_qp, pointer_hidden: false, pointer: PointerShape::Named("default".into()) })
     }
 
-    /// A client is connecting with this desktop size: give it a session of exactly that size.
-    async fn request_initial_size(&mut self, client_size: DesktopSize) -> DesktopSize {
-        // Also called again when the client is reactivated after a resize: the session already exists then.
-        if let Some(link) = self.slot.link() {
-            let (width, height) = link.size();
-            return DesktopSize { width, height };
-        }
+    /// Starts the session of the account that signed in, at this size.
+    async fn start_session(&self, client_size: DesktopSize) -> DesktopSize {
         let klid = self.slot.klid.load(Ordering::Relaxed);
         info!(?client_size, klid = format!("{klid:#06x}"), "starting a session process");
         if let Some(helper) = self.slot.helper.clone() {
@@ -389,6 +428,141 @@ impl RdpServerDisplay for Handler {
             }
         }
     }
+}
+
+/// The login screen, then the session's picture.
+struct SigningIn {
+    handler: Handler,
+    drawn: u64,
+    whole: bool,
+    session: Option<Updates>,
+}
+
+#[async_trait::async_trait]
+impl RdpServerDisplayUpdates for SigningIn {
+    async fn next_update(&mut self) -> anyhow::Result<Option<DisplayUpdate>> {
+        loop {
+            // Nothing below may lose its place when this future is dropped, which happens whenever something else is ready first.
+            if let Some(session) = self.session.as_mut() {
+                return session.next_update().await;
+            }
+            if self.handler.slot.link().is_some() && !self.handler.slot.signing_in() {
+                let mut handler = self.handler.clone();
+                self.session = Some(handler.session_updates()?);
+                if let Some(layout) = self.handler.slot.early_layout.lock().unwrap().take() {
+                    handler.request_layout(layout);
+                }
+                continue;
+            }
+            let picture = {
+                let greeter = self.handler.slot.greeter.lock().unwrap();
+                let Some(g) = greeter.as_ref() else { return Ok(None) };
+                if g.tries >= greeter::MAX_TRIES {
+                    info!("login screen: too many wrong attempts; closing this connection");
+                    return Ok(None);
+                }
+                (g.revision != self.drawn).then(|| (g.revision, g.draw(self.whole)))
+            };
+            if let Some((revision, p)) = picture {
+                self.drawn = revision;
+                self.whole = false;
+                return Ok(Some(DisplayUpdate::Bitmap(BitmapUpdate {
+                    x: p.x,
+                    y: p.y,
+                    width: NonZeroU16::new(p.w).context("empty screen")?,
+                    height: NonZeroU16::new(p.h).context("empty screen")?,
+                    format: PixelFormat::BgrA32,
+                    stride: NonZeroUsize::new(usize::from(p.w) * 4).context("empty screen")?,
+                    data: p.data.into(),
+                })));
+            }
+            self.handler.slot.greeter_changed.notified().await;
+        }
+    }
+}
+
+impl Handler {
+    /// A key while the login screen is up.
+    fn sign_in_key(&self, event: KeyboardEvent) {
+        let mut greeter = self.slot.greeter.lock().unwrap();
+        let Some(g) = greeter.as_mut() else { return };
+        let klid = self.slot.klid.load(Ordering::Relaxed);
+        let layout = if klid == 0 { "us" } else { session::xkb_layout_for_klid(klid) };
+        let submitted = match event {
+            KeyboardEvent::Pressed { code, extended } | KeyboardEvent::Released { code, extended } => {
+                input::evdev_code(code, extended).and_then(|code| g.key(code, matches!(event, KeyboardEvent::Pressed { .. }), layout))
+            }
+            KeyboardEvent::UnicodePressed(unit) => {
+                g.unicode(unit);
+                None
+            }
+            KeyboardEvent::Synchronize(flags) => {
+                g.set_caps(flags.bits() & 0x4 != 0);
+                None
+            }
+            KeyboardEvent::UnicodeReleased(_) => None,
+        };
+        let size = g.size;
+        let validator = g.validator.clone();
+        drop(greeter);
+        self.slot.greeter_changed.notify_one();
+        let Some((username, password)) = submitted else { return };
+        let handler = self.clone();
+        tokio::spawn(async move {
+            let credentials = Credentials { username, password, domain: None };
+            let accepted = matches!(validator.validate(&credentials).await, Ok(ironrdp_server::CredentialDecision::Accept));
+            let why = if !accepted {
+                Some("Wrong account or password")
+            } else {
+                handler.start_session(DesktopSize { width: size.0, height: size.1 }).await;
+                match (handler.slot.link().is_some(), handler.slot.refused.load(Ordering::Relaxed)) {
+                    (true, _) => None,
+                    (false, proto::REFUSED_MEMORY) => Some("The server is short of memory"),
+                    (false, _) => Some("The session did not start"),
+                }
+            };
+            let mut greeter = handler.slot.greeter.lock().unwrap();
+            match why {
+                Some(why) => {
+                    if let Some(g) = greeter.as_mut() {
+                        g.failed(why);
+                    }
+                }
+                None => *greeter = None,
+            }
+            drop(greeter);
+            handler.slot.greeter_changed.notify_one();
+        });
+    }
+}
+
+#[async_trait::async_trait]
+impl RdpServerDisplay for Handler {
+    async fn size(&mut self) -> DesktopSize {
+        match self.slot.link() {
+            Some(l) => {
+                let (width, height) = l.size();
+                DesktopSize { width, height }
+            }
+            None => DesktopSize { width: 1680, height: 1050 },
+        }
+    }
+
+    /// A client is connecting with this desktop size: give it a session of exactly that size.
+    async fn request_initial_size(&mut self, client_size: DesktopSize) -> DesktopSize {
+        // Also called again when the client is reactivated after a resize: the session already exists then.
+        if let Some(link) = self.slot.link() {
+            let (width, height) = link.size();
+            return DesktopSize { width, height };
+        }
+        // Nobody has signed in yet: no session, only the login screen at the client's size.
+        if let Some(g) = self.slot.greeter.lock().unwrap().as_mut() {
+            let (width, height) = session::clamp_size(client_size.width, client_size.height);
+            g.size = (width, height);
+            return DesktopSize { width, height };
+        }
+        self.start_session(client_size).await
+    }
 
     /// Why there is no session, when the helper refused one on purpose: the client is told with an error code.
     fn refusal(&mut self) -> Option<Refusal> {
@@ -400,33 +574,18 @@ impl RdpServerDisplay for Handler {
     }
 
     async fn updates(&mut self) -> anyhow::Result<Box<dyn RdpServerDisplayUpdates>> {
-        let link = self.slot.link().context("no session for this connection")?;
-        // New connection: the client has nothing yet, and drops what it is sent before it is ready.
-        // Ask for the whole picture a few times while it comes up (the DisplayControl layout below is the real signal).
-        link.send(Down::RequestFull);
-        let timers = link.clone();
-        tokio::spawn(async move {
-            for secs in [1u64, 2, 4, 8] {
-                tokio::time::sleep(std::time::Duration::from_secs(secs)).await;
-                timers.send(Down::RequestFull);
-            }
-        });
-        let size = link.size();
-        // After a resize the session starts again from zero credits (frames in flight died with the reactivation) and
-        // the channel stays up, so nothing grants new ones: without this a still picture never gets going again.
-        // A new connection gets its first credits when the channel reports ready.
-        if let Some((st, _)) = &self.egfx {
-            if st.is_ready() {
-                st.reset_credits();
-            }
+        if self.slot.signing_in() {
+            return Ok(Box::new(SigningIn { handler: self.clone(), drawn: 0, whole: true, session: None }));
         }
-        let egfx = self.egfx.as_ref().map(|(st, _)| EgfxLink { st: st.clone(), out: egfx::Out::new(st.clone(), size.0, size.1) });
-        let max_qp = self.egfx.as_ref().map_or(0, |(_, t)| t.max_qp.clamp(1, 51));
-        Ok(Box::new(Updates { link, egfx, start: std::time::Instant::now(), size, mode: Mode::Undecided, max_qp, pointer_hidden: false, pointer: PointerShape::Named("default".into()) }))
+        Ok(Box::new(self.session_updates()?))
     }
 
     fn request_layout(&mut self, layout: ironrdp_displaycontrol::pdu::DisplayControlMonitorLayout) {
         tracing::debug!(?layout, "client layout");
+        if self.slot.signing_in() {
+            *self.slot.early_layout.lock().unwrap() = Some(layout);
+            return;
+        }
         let Some(m) = layout.monitors().iter().find(|m| m.is_primary()).or(layout.monitors().first()) else { return };
         let (w, h) = m.dimensions();
         let scale = m.desktop_scale_factor().unwrap_or(100);
@@ -449,6 +608,10 @@ impl RdpServerDisplay for Handler {
 
 impl RdpServerInputHandler for Handler {
     fn keyboard(&mut self, event: KeyboardEvent) {
+        if self.slot.signing_in() {
+            self.sign_in_key(event);
+            return;
+        }
         match event {
             KeyboardEvent::Pressed { code, extended } | KeyboardEvent::Released { code, extended } => {
                 let pressed = matches!(event, KeyboardEvent::Pressed { .. });
@@ -513,6 +676,7 @@ async fn main() -> anyhow::Result<()> {
     let mut replace: Option<bool> = None;
     // Experiment: plain TLS login (the password travels inside TLS, no CredSSP/NLA). Off by default.
     let mut tls_only = false;
+    let mut login_screen = std::env::var("WAYDESK_LOGIN_SCREEN").is_ok_and(|v| v == "on" || v == "1");
     // "file": NLA with the user:password of --credentials. "pam": the account's own password, checked through PAM,
     // over plain TLS login (see auth.rs for what that trades away).
     let mut auth_mode = "file".to_string();
@@ -594,6 +758,7 @@ async fn main() -> anyhow::Result<()> {
             // A new connection ends the open one. It does so before the new client has logged in, so use
             // it only where reaching the port already means trust (loopback, SSH tunnel, VPN).
             "--tls-only" => tls_only = true,
+            "--login-screen" => login_screen = true,
             "--auth" => auth_mode = args.next().context("--auth needs file or pam")?,
             "--no-replace" => replace = Some(false),
             "--replace" => replace = Some(true),
@@ -679,6 +844,7 @@ async fn main() -> anyhow::Result<()> {
         acceptor,
         pub_key: identity.pub_key,
         tls_only,
+        login_screen,
         pam: if pam { Some(auth::PamPolicy::new("waydesk-server", allow_users, require_group)?) } else { None },
         credentials: (username, password),
         helper_socket: via_helper.then_some(helper_socket),
@@ -805,6 +971,8 @@ fn set_congestion_control(fd: std::os::fd::RawFd, peer: std::net::SocketAddr) {
 
 /// How long a connection may take to log in.
 const PRE_LOGIN_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
+/// The same for a client at the login screen (`--login-screen`).
+const LOGIN_SCREEN_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(120);
 
 /// What every connection shares (read only).
 struct Common {
@@ -815,6 +983,8 @@ struct Common {
     pam: Option<Arc<auth::PamPolicy>>,
     /// Logins and sessions come from the root helper at this socket.
     helper_socket: Option<PathBuf>,
+    /// Show a login screen to a client that sends no password (`--login-screen`).
+    login_screen: bool,
     credentials: (String, String),
     /// None = no graphics pipeline, bitmaps only.
     egfx: Option<encode::Tuning>,
@@ -914,6 +1084,24 @@ impl ironrdp_server::CredentialValidator for BoundValidator {
     }
 }
 
+/// Lets a client that sends no password through to the login screen. Nothing is started until the screen's own check, by `inner`, passes.
+struct LoginScreen {
+    inner: Arc<dyn ironrdp_server::CredentialValidator>,
+    slot: Arc<Slot>,
+}
+
+#[async_trait::async_trait]
+impl ironrdp_server::CredentialValidator for LoginScreen {
+    async fn validate(&self, credentials: &Credentials) -> Result<ironrdp_server::CredentialDecision, ironrdp_server::CredentialValidationError> {
+        if !credentials.password.is_empty() {
+            return self.inner.validate(credentials).await;
+        }
+        info!("the client sent no password: showing the login screen");
+        *self.slot.greeter.lock().unwrap() = Some(greeter::Greeter::new(&credentials.username, self.inner.clone()));
+        Ok(ironrdp_server::CredentialDecision::Accept)
+    }
+}
+
 /// Runs one client from accept to disconnect, then removes its session. `bound_account`: the connection comes from the web gateway, which named
 /// this account (see gateway.rs); the login must be for it. `pre_slot`: the pre-login slot of a direct connection (the gateway is trusted
 /// and limits its own clients, so its connections have none).
@@ -959,6 +1147,8 @@ async fn serve(stream: tokio::net::TcpStream, peer: std::net::SocketAddr, common
     };
     let validator = match (validator, bound_account) {
         (Some(inner), Some(account)) => Some(Arc::new(BoundValidator { inner, account }) as Arc<dyn ironrdp_server::CredentialValidator>),
+        // Direct connections only: a connection from the gateway always carries the password.
+        (Some(inner), None) if common.login_screen => Some(Arc::new(LoginScreen { inner, slot: slot.clone() }) as Arc<dyn ironrdp_server::CredentialValidator>),
         (v, _) => v,
     };
     let builder = RdpServer::builder().with_addr(peer);
@@ -994,11 +1184,14 @@ async fn serve(stream: tokio::net::TcpStream, peer: std::net::SocketAddr, common
     let login_deadline = {
         let (authed, login) = (authed.clone(), login.clone());
         let pre_slot = &mut pre_slot;
+        let slot = slot.clone();
         async move {
             let logged_in = || authed.load(Ordering::Acquire) || login.lock().unwrap().is_some();
-            let deadline = tokio::time::Instant::now() + PRE_LOGIN_TIMEOUT;
+            let started = tokio::time::Instant::now();
+            // Someone typing at the login screen gets longer. The address keeps its pre-login slot all that time.
+            let limit = || if slot.signing_in() { LOGIN_SCREEN_TIMEOUT } else { PRE_LOGIN_TIMEOUT };
             // The address's pre-login slot is given back as soon as the login is accepted.
-            while !logged_in() && tokio::time::Instant::now() < deadline {
+            while !logged_in() && started.elapsed() < limit() {
                 tokio::time::sleep(std::time::Duration::from_millis(250)).await;
             }
             if let Some(slot) = pre_slot.as_mut() {
@@ -1023,6 +1216,8 @@ async fn serve(stream: tokio::net::TcpStream, peer: std::net::SocketAddr, common
     drop(server);
 
     // The session process removes its output and stops the hook; wait for it.
+    slot.closed.store(true, Ordering::Release);
+    slot.greeter.lock().unwrap().take();
     slot.wanted.lock().unwrap().take();
     let link = slot.link.lock().unwrap().take();
     if let Some(link) = link {

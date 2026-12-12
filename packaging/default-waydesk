@@ -100,3 +100,7 @@ WAYDESK_SESSION_ARGS=
 
 # Files in the clipboard: off (default), in (client to session), out (session to client) or both. Up to 100 files, 64 MiB each, 256 MiB in all, no folders.
 #WAYDESK_CLIPBOARD_FILES=off
+
+# A login screen for a client that connects without a password (Windows' mstsc). Off by default: it lets a client that has not signed in yet
+# hold a connection for up to 2 minutes and send it keys and clipboard announcements.
+#WAYDESK_LOGIN_SCREEN=on

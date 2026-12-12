@@ -209,6 +209,53 @@ impl ServerEventSender for Factory {
     }
 }
 
+/// Connects the session's clipboard to the client's.
+fn attach(shared: &Arc<Shared>, link: &Arc<crate::link::Link>) {
+    let st = shared.clone();
+    link.set_clipboard_sink(Box::new(move |data| {
+        let Ok(text) = String::from_utf8(data) else { return };
+        info!(len = text.len(), "session clipboard changed; announcing to the client");
+        *st.session_text.lock().unwrap() = Some(text);
+        *st.session_image.lock().unwrap() = None;
+        *st.out_offer.lock().unwrap() = None;
+        st.send(ClipboardMessage::SendInitiateCopy(vec![text_format()]));
+    }));
+    let st = shared.clone();
+    link.set_clipboard_image_sink(Box::new(move |png| {
+        info!(len = png.len(), "session clipboard image changed; announcing to the client");
+        *st.session_image.lock().unwrap() = Some(png);
+        *st.session_text.lock().unwrap() = None;
+        *st.out_offer.lock().unwrap() = None;
+        st.send(ClipboardMessage::SendInitiateCopy(image_formats()));
+    }));
+    if shared.files_in {
+        let st = shared.clone();
+        link.set_files_sink(Box::new(move |event| match event {
+            FilesEvent::Ready(id) => {
+                if let Some(t) = st.xfer.lock().unwrap().as_mut().filter(|t| t.id == id) {
+                    t.ready = true;
+                }
+                st.request_next();
+            }
+            FilesEvent::Failed(id) => {
+                // The session already dropped it: no cancel to send back.
+                let mut x = st.xfer.lock().unwrap();
+                if x.as_ref().is_some_and(|t| t.id == id) {
+                    info!(id, "the session refused or dropped the clipboard files");
+                    *x = None;
+                }
+            }
+        }));
+    }
+    if shared.files_out {
+        let st = shared.clone();
+        link.set_files_out_sink(Box::new(move |event| st.files_out_event(event)));
+        link.send(Down::FilesOut);
+    }
+    // The session reports its clipboard changes from now on.
+    link.send(Down::ClipboardOn);
+}
+
 impl CliprdrBackendFactory for Factory {
     fn build_cliprdr_backend(&self) -> Box<dyn CliprdrBackend> {
         Box::new(Backend { st: self.st.clone(), ready_at: None, asked: ClipboardFormatId::CF_UNICODETEXT, asked_png: false })
@@ -289,53 +336,19 @@ impl CliprdrBackend for Backend {
     fn on_ready(&mut self) {
         info!("clipboard channel ready");
         self.ready_at = Some(std::time::Instant::now());
-        let Some(link) = self.st.slot.link() else {
-            info!("clipboard: no session yet; the clipboard stays off for this connection");
-            return;
-        };
-        let st = self.st.clone();
-        link.set_clipboard_sink(Box::new(move |data| {
-            let Ok(text) = String::from_utf8(data) else { return };
-            info!(len = text.len(), "session clipboard changed; announcing to the client");
-            *st.session_text.lock().unwrap() = Some(text);
-            *st.session_image.lock().unwrap() = None;
-            *st.out_offer.lock().unwrap() = None;
-            st.send(ClipboardMessage::SendInitiateCopy(vec![text_format()]));
-        }));
-        let st = self.st.clone();
-        link.set_clipboard_image_sink(Box::new(move |png| {
-            info!(len = png.len(), "session clipboard image changed; announcing to the client");
-            *st.session_image.lock().unwrap() = Some(png);
-            *st.session_text.lock().unwrap() = None;
-            *st.out_offer.lock().unwrap() = None;
-            st.send(ClipboardMessage::SendInitiateCopy(image_formats()));
-        }));
-        if self.st.files_in {
-            let st = self.st.clone();
-            link.set_files_sink(Box::new(move |event| match event {
-                FilesEvent::Ready(id) => {
-                    if let Some(t) = st.xfer.lock().unwrap().as_mut().filter(|t| t.id == id) {
-                        t.ready = true;
+        match self.st.slot.link() {
+            Some(link) => attach(&self.st, &link),
+            // At the login screen: the clipboard starts when someone has signed in.
+            None if self.st.slot.signing_in() => {
+                let shared = self.st.clone();
+                tokio::spawn(async move {
+                    if let Some(link) = shared.slot.when_linked().await {
+                        attach(&shared, &link);
                     }
-                    st.request_next();
-                }
-                FilesEvent::Failed(id) => {
-                    // The session already dropped it: no cancel to send back.
-                    let mut x = st.xfer.lock().unwrap();
-                    if x.as_ref().is_some_and(|t| t.id == id) {
-                        info!(id, "the session refused or dropped the clipboard files");
-                        *x = None;
-                    }
-                }
-            }));
+                });
+            }
+            None => info!("clipboard: no session yet; the clipboard stays off for this connection"),
         }
-        if self.st.files_out {
-            let st = self.st.clone();
-            link.set_files_out_sink(Box::new(move |event| st.files_out_event(event)));
-            link.send(Down::FilesOut);
-        }
-        // The session reports its clipboard changes from now on.
-        link.send(Down::ClipboardOn);
     }
 
     fn on_request_format_list(&mut self) {
@@ -441,6 +454,9 @@ impl CliprdrBackend for Backend {
     }
 
     fn on_format_data_response(&mut self, response: FormatDataResponse<'_>) {
+        if self.st.slot.signing_in() {
+            return;
+        }
         if response.is_error() {
             info!(asked = self.asked.0, "the client could not provide the clipboard data it was asked for");
             return;
