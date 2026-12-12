@@ -42,8 +42,8 @@
 <div class="hero">
   <div>
     <h1>Multi-user Linux remote desktops</h1>
-    <p class="lede">Waydesk is an open-source remote desktop server for Linux. It provides independent, persistent desktop sessions for multiple users on the same server.</p>
-    <p class="lede">Connect using RDP or a web browser. Configure desktop environments, resource limits and access permissions for each user.</p>
+    <p class="lede">Waydesk runs independent, persistent Linux desktop sessions on one or more servers.</p>
+    <p class="lede">Users connect through RDP or a web browser. Administrators configure desktop environments, resource limits and access permissions for each account.</p>
     <p class="actions"><a class="btn primary" href="/docs/install/">Install Waydesk</a> <a class="btn" href="/docs/">Documentation</a> <a class="btn" href="https://github.com/zhoorta/waydesk">GitHub</a></p>
     <p class="note">Debian · Ubuntu · Arch Linux · Fedora<br>Open source · AGPL-3.0-or-later</p>
   </div>
@@ -51,94 +51,87 @@
 </div>
 
 <section class="band" id="desktops">
-<h2>Desktop sessions</h2>
-<p>Each user has an independent Linux desktop session running on the server. Applications remain open when the user disconnects and are available when they reconnect.</p>
-<p>Sessions run without a physical display. Resolution and display scaling adjust to the connected client.</p>
+<h2>Desktop sessions and environments</h2>
+<p>Sessions run without a physical display and remain active when users disconnect. Resolution and display scaling adjust to the connected client.</p>
 <ul>
-  <li>Persistent desktop sessions</li>
-  <li>Dynamic resolution and display scaling</li>
-  <li>Clipboard sharing for text and images; file transfer is optional and off by default</li>
+  <li>Clipboard sharing for text and images</li>
+  <li>Optional file transfer, disabled by default</li>
   <li>Audio forwarding</li>
   <li>Keyboard layout configuration</li>
   <li>Hardware-accelerated video encoding</li>
 </ul>
-</section>
-<section class="band" id="environments">
-<h2>Desktop environments</h2>
-<p>Users on the same server can run different desktop environments. The administrator configures the environment for each account:</p>
-<pre><code><span class="p">$</span> sudo waydesk-admin users set NAME --desktop plasma</code></pre><div class="gallery">
+<h3>Desktop environments</h3>
+<p>The administrator chooses the environment for each account:</p>
+<pre><code><span class="p">$</span> sudo waydesk-admin users set NAME --desktop plasma</code></pre>
+<div class="gallery">
   <a class="win gtile" href="/docs/desktops/#waydesk"><div class="bar"><span class="t">Waydesk Desktop</span></div><img src="gallery/waydesk-sm.webp" width="840" height="525" loading="lazy" alt="Waydesk desktop with the shell bar, the dock, a browser showing this site and a terminal"><div class="body"><p>The default desktop environment on Debian and Ubuntu, based on Sway and configured for remote use. Includes a panel, application launcher, file manager and system settings.</p>
 </div></a>
-  <a class="win gtile" href="/docs/desktops/#plasma"><div class="bar"><span class="t">KDE Plasma</span></div><img src="gallery/plasma-sm.webp" width="840" height="525" loading="lazy" alt="KDE Plasma desktop with a terminal showing waydesk-admin status"><div class="body"><p>A full desktop environment with its own applications, configuration tools and window management.</p>
+  <a class="win gtile" href="/docs/desktops/#plasma"><div class="bar"><span class="t">KDE Plasma</span></div><img src="gallery/plasma-sm.webp" width="840" height="525" loading="lazy" alt="KDE Plasma desktop with a terminal showing waydesk-admin status"><div class="body"><p>A conventional desktop environment with integrated applications and extensive configuration options.</p>
 </div></a>
-  <a class="win gtile" href="/docs/desktops/#cosmic"><div class="bar"><span class="t">COSMIC</span></div><img src="gallery/cosmic-sm.webp" width="840" height="525" loading="lazy" alt="COSMIC desktop with a browser showing this site and the dock"><div class="body"><p>The Wayland desktop environment developed by System76.</p>
+  <a class="win gtile" href="/docs/desktops/#cosmic"><div class="bar"><span class="t">COSMIC</span></div><img src="gallery/cosmic-sm.webp" width="840" height="525" loading="lazy" alt="COSMIC desktop with a browser showing this site and the dock"><div class="body"><p>System76&rsquo;s Wayland desktop environment, with floating and tiled window management.</p>
 </div></a>
-  <a class="win gtile" href="/docs/desktops/#omarchy"><div class="bar"><span class="t">Hyprland: Omarchy</span></div><img src="gallery/omarchy-sm.webp" width="840" height="525" loading="lazy" alt="Omarchy on Hyprland: a terminal showing waydesk-admin status next to a browser showing this site"><div class="body"><p>Hyprland is a dynamic tiling compositor, supported with configurations such as Omarchy and ML4W. It requires a GPU.</p>
+  <a class="win gtile" href="/docs/desktops/#omarchy"><div class="bar"><span class="t">Hyprland: Omarchy</span></div><img src="gallery/omarchy-sm.webp" width="840" height="525" loading="lazy" alt="Omarchy on Hyprland: a terminal showing waydesk-admin status next to a browser showing this site"><div class="body"><p>A preconfigured Hyprland desktop. Requires a GPU.</p>
 </div></a>
-  <a class="win gtile" href="/docs/desktops/#ml4w"><div class="bar"><span class="t">Hyprland: ML4W</span></div><img src="gallery/ml4w-sm.webp" width="840" height="525" loading="lazy" alt="ML4W on Hyprland: a terminal and a browser showing this site, with the bar and the dock"><div class="body"><p>Tested on Arch Linux with an Intel GPU.</p>
+  <a class="win gtile" href="/docs/desktops/#ml4w"><div class="bar"><span class="t">Hyprland: ML4W</span></div><img src="gallery/ml4w-sm.webp" width="840" height="525" loading="lazy" alt="ML4W on Hyprland: a terminal and a browser showing this site, with the bar and the dock"><div class="body"><p>An alternative Hyprland configuration, tested on Arch Linux with an Intel GPU.</p>
 </div></a>
-  <a class="win gtile" href="https://github.com/zhoorta/waydesk/blob/main/docs/BRING-YOUR-OWN-CONFIG.md"><div class="bar"><span class="t">Sway</span></div><div class="body"><p>An i3-compatible Wayland compositor. Existing Sway configurations can be used with Waydesk. <code>waydesk-admin config check</code> reports whether a configuration will work as a session.</p>
+  <a class="win gtile" href="https://github.com/zhoorta/waydesk/blob/main/docs/BRING-YOUR-OWN-CONFIG.md"><div class="bar"><span class="t">Sway</span></div><div class="body"><p>An i3-compatible Wayland compositor. Existing Sway configurations can be used with Waydesk. <code>waydesk-admin config check</code> checks a configuration for compatibility issues.</p>
 </div></a>
-</div><p>Support varies by distribution and hardware. See the documentation for <a href="/docs/desktops/">installation instructions and compatibility requirements</a>.</p>
+</div>
+<p>Support varies by distribution and hardware. See <a href="/docs/desktops/">installation instructions and compatibility requirements</a>.</p>
 </section>
 <section class="band" id="connect">
 <h2>RDP and browser access</h2>
 <p>Waydesk supports standard RDP clients. Windows App on macOS, Remote Desktop Connection (<code>mstsc</code>) on Windows 11 and FreeRDP have been tested. No dedicated Waydesk client is required.</p>
-<p>The optional web portal also provides access to desktop sessions directly from a browser. It supports H.264 video streaming, keyboard and mouse input, clipboard sharing and display resizing. An RDP client performs better on poor network connections.</p>
+<p>The optional web portal also provides access to desktop sessions directly from a browser. It supports H.264 video streaming, keyboard and mouse input, clipboard sharing and display resizing. RDP is recommended for high-latency or lossy connections.</p>
 <p><a href="/docs/connect/">How to connect</a></p>
 </section>
 <section class="band" id="portal">
-<h2>Centralised server administration</h2>
-<p>Waydesk Portal provides a central interface for accessing desktops and administering multiple Waydesk servers. It is a separate, optional package.</p>
-<p>Servers establish outbound connections to the portal, removing the need for inbound management ports on each server.</p>
-<p>Administrators can create accounts, assign users to servers, configure resource limits, manage sessions and monitor system utilisation.</p>
-<p>Portal authentication supports two-factor authentication and application passwords for RDP access.</p>
+<h2>Waydesk Portal</h2>
+<p>An optional web interface for desktop access and the administration of multiple Waydesk servers.</p>
+<p>Servers connect to the portal through outbound connections. No inbound management ports are required.</p>
+<p>Portal sign-in supports two-factor authentication. For RDP clients, users can create an application password in the portal.</p>
 <p><a href="/docs/portal/">Portal installation and use</a></p>
 </section>
 <div class="grid">
-  <div class="win card"><div class="body"><h3>Server management</h3><p>Register and administer multiple servers from a single interface. Monitor CPU, memory and GPU utilisation across registered machines.</p></div></div>
-  <div class="win card"><div class="body"><h3>User management</h3><p>Create user accounts, configure desktop environments and control server access.</p></div></div>
-  <div class="win card"><div class="body"><h3>Session management</h3><p>View running sessions, monitor resource consumption and terminate sessions when necessary.</p></div></div>
+  <div class="win card"><div class="body"><h3>Servers</h3><p>Register servers and monitor CPU, memory and GPU usage.</p></div></div>
+  <div class="win card"><div class="body"><h3>Users</h3><p>Manage accounts, desktop environments and server access.</p></div></div>
+  <div class="win card"><div class="body"><h3>Sessions</h3><p>Monitor running sessions and their resource consumption.</p></div></div>
   <div class="win card"><div class="body"><h3>Audit logs</h3><p>Review administrative activity and access events.</p></div></div>
 </div>
 <section class="band" id="performance">
-<h2>Performance</h2>
+<h2>Performance and resource management</h2>
 <p>Waydesk uses H.264 video encoding, with hardware acceleration on Intel and NVIDIA GPUs (NVIDIA driver 615 or newer). AMD GPUs are expected to work through VAAPI but have not been tested. Software encoding is used on systems without a compatible GPU.</p>
-<p>Adaptive bitrate encoding adjusts video quality to network conditions. TCP BBR congestion control improves performance on connections with high latency or packet loss.</p>
-<p>The RDP client renders the cursor locally to reduce perceived pointer latency.</p>
-<h3>Resource consumption</h3><p>In published Waydesk tests:</p>
-<ul>
-  <li>An idle session using Waydesk Desktop consumes approximately 430–600&nbsp;MB of memory.</li>
-  <li>A server with 8&nbsp;GB of RAM accommodates seven to eight sessions with applications open but idle.</li>
-  <li>In a test with 20 active users on an Intel Core i7-7700, capture and encoding CPU utilisation was 4.8% with hardware encoding and 15.4% with software encoding.</li>
-</ul><p>Results depend on the desktop environment, applications, hardware and user activity.</p>
+<p>Adaptive bitrate encoding adjusts video quality to network conditions. Connections use TCP BBR: on a distant link with about 4% packet loss, throughput rose from 0.3 to 2&ndash;4&nbsp;Mbit/s. The RDP client renders the cursor locally to reduce perceived pointer latency.</p>
+<div class="tiles">
+  <div class="tile"><div class="cap2">Idle session memory</div><div class="big">430–600&nbsp;MB</div><div class="cap2">Waydesk Desktop</div></div>
+  <div class="tile"><div class="cap2">8&nbsp;GB server</div><div class="big">7–8 sessions</div><div class="cap2">Applications open but idle</div></div>
+  <div class="tile"><div class="cap2">Capture and encoding CPU, hardware</div><div class="big">4.8%</div><div class="cap2">20 active users, Intel Core i7-7700</div></div>
+  <div class="tile"><div class="cap2">Capture and encoding CPU, software</div><div class="big">15.4%</div><div class="cap2">20 active users, Intel Core i7-7700</div></div>
+</div>
+<p>Published Waydesk test results. The CPU figures cover capture and encoding only, not total system utilisation. Results depend on the desktop environment, applications, hardware and user activity.</p>
 <p><a href="/docs/measurements/">Full results, hardware specifications and test procedures</a></p>
-</section>
-<section class="band" id="resources">
-<h2>Resource management</h2>
-<p>Memory and GPU resources can be configured independently of the desktop environment.</p>
-<p>Per-user memory limits restrict the resources available to individual sessions. Compressed swap helps to accommodate temporary increases in memory consumption.</p>
-<p>Admission control prevents new sessions from starting when the server has insufficient available memory.</p>
+<h3>Resource management</h3>
+<p>Administrators can configure memory limits and GPU assignments for individual users.</p>
+<p>Waydesk uses compressed swap and admission control to manage available memory. New sessions are refused when the server has insufficient memory.</p>
 </section>
 <section class="band" id="gpu">
 <h2>GPU allocation and local inference</h2>
-<p>Waydesk supports servers with multiple GPUs. Individual GPUs can be assigned to desktop rendering, AI inference or both.</p>
-<p>A server can, for example, use an integrated GPU for desktop sessions and dedicated GPUs for inference workloads.</p>
-<p>Users can access locally hosted models through inference services such as Ollama and vLLM. The administrator can monitor GPU utilisation and connections to the inference service.</p>
-<p>Model deployment and per-user inference quotas are managed separately: Waydesk does not install models, and a service listening on <code>localhost</code> is available to every account on the server.</p>
+<p>GPUs can be assigned to desktop rendering, AI inference or both. On a multi-GPU server, desktop sessions and inference services can use separate GPUs.</p>
+<p>Users can access local models through Ollama or vLLM. Administrators can monitor GPU utilisation and connections to the inference service.</p>
+<p>Model deployment, inference authentication and per-user quotas are managed separately.</p>
+<p>Note: a model service listening on <code>localhost</code> can be reached by every account on the server unless the service itself requires authentication.</p>
 <p><a href="/docs/gpu/">Using a GPU</a> &middot; <a href="/docs/recipes/#a-gpu-server-that-also-runs-a-shared-model">Running a shared model</a></p>
 </section>
 <section class="band" id="apps">
-<h2>Linux applications</h2>
-<p>Waydesk supports native Wayland applications and X11 applications through XWayland.</p>
-<p>Applications can be installed from distribution repositories or Flathub using the server's standard package management tools.</p>
+<h2>Applications and security</h2>
+<h3>Linux applications</h3>
+<p>Waydesk runs native Wayland applications and X11 applications through XWayland.</p>
+<p>Applications can be installed from distribution repositories or Flathub.</p>
 <p>Tested applications include Chromium, Firefox, Visual Studio Code, LibreOffice, GIMP, Obsidian and Slack.</p>
-</section>
-<section class="band" id="security">
-<h2>Security</h2>
+<h3>Security</h3>
 <p>Desktop sessions run under separate Linux user accounts and systemd slices.</p>
 <p>Network connections are handled by an unprivileged service. Authentication and session creation are performed by a separate privileged component.</p>
-<p>By default, the RDP service listens only on the local interface. Remote access can be configured through WireGuard, with certificate management and network access controls provided by Waydesk. RDP logins use the account password, without a second factor.</p>
+<p>By default, the RDP service listens only on the local interface. Remote access can be configured through WireGuard, with certificate management and network access controls provided by Waydesk. Direct RDP connections are authenticated by password only; the portal&rsquo;s two-factor authentication does not apply to them.</p>
 <p>The documentation describes the <a href="https://github.com/zhoorta/waydesk/blob/main/docs/THREAT-MODEL.md">security architecture, threat model and known limitations</a>.</p>
 <p>Waydesk has not yet undergone an independent security audit.</p>
 </section>
@@ -147,22 +140,22 @@
 
 </section>
 <div class="grid">
-  <div class="win card"><div class="body"><h3>Shared Linux workstations</h3><p>Provide independent desktop sessions to several users on a single physical or virtual server.</p></div></div>
-  <div class="win card"><div class="body"><h3>Software development</h3><p>Host development environments and applications on remote machines. Developers can access their sessions from Linux, macOS or Windows.</p></div></div>
-  <div class="win card"><div class="body"><h3>Education</h3><p>Provide Linux desktop environments for students, classrooms and laboratories, with centrally managed accounts and resource limits.</p></div></div>
-  <div class="win card"><div class="body"><h3>Remote application access</h3><p>Run Linux applications on a server and access them remotely from other operating systems.</p></div></div>
-  <div class="win card"><div class="body"><h3>GPU-equipped servers</h3><p>Host desktop sessions and local inference services on the same machine, with separate GPU assignments where required.</p></div></div>
+  <div class="win card"><div class="body"><h3>Shared Linux servers</h3><p>Run multiple persistent desktops on a single server, with different desktop environments and resource limits for each user.</p></div></div>
+  <div class="win card"><div class="body"><h3>Development workstations</h3><p>Run development tools and graphical Linux applications on remote hardware. Access the same session from Windows, macOS or Linux.</p></div></div>
+  <div class="win card"><div class="body"><h3>GPU-equipped workstations</h3><p>Share a GPU-equipped server between desktop users and local inference services, with separate GPU assignments where required.</p></div></div>
 </div>
 <section class="band" id="install">
-<h2>Installation</h2>
-<p>Waydesk is available for Debian, Ubuntu, Arch Linux and Fedora, from signed package repositories.</p>
-<p>The installation documentation covers server configuration, desktop environments, user provisioning, network access and GPU configuration.</p>
+<h2>Installation and documentation</h2>
+<p>Waydesk is installed from signed package repositories.</p>
+<div class="tiles">
+  <div class="tile"><div class="cap2">Debian</div><div class="big">13</div></div>
+  <div class="tile"><div class="cap2">Ubuntu</div><div class="big">26.04</div></div>
+  <div class="tile"><div class="cap2">Arch Linux</div><div class="big">Rolling</div></div>
+  <div class="tile"><div class="cap2">Fedora</div><div class="big">44</div></div>
+</div>
 <p><a href="/docs/install/">Installation guide</a> &middot; <a href="/docs/limits/#systems">System requirements</a> &middot; <a href="/docs/limits/">Compatibility</a></p>
-</section>
-<section class="band" id="docs">
-<h2>Architecture and documentation</h2>
-<p>Waydesk is written primarily in Rust and uses IronRDP and Wayland technologies.</p>
-<p>The documentation covers the implementation, session lifecycle, authentication, resource management, network configuration and performance measurements.</p>
+<h3>Architecture and documentation</h3>
+<p>Waydesk is written primarily in Rust, with IronRDP for remote desktop connectivity and Wayland for desktop sessions.</p>
 <ul>
   <li><a href="/docs/architecture/">Architecture</a></li>
   <li><a href="/docs/">Administration guide</a></li>
@@ -177,7 +170,7 @@
 <h2>Open source</h2>
 <p>Waydesk is licensed under the GNU Affero General Public License, version 3 or later.</p>
 <p>The source code, issue tracker and development history are available on GitHub.</p>
-<p>Waydesk is early software under active development. Bug reports, technical feedback and contributions are welcome.</p>
+<p>Waydesk is under active development and has not yet reached a stable release. Bug reports, technical feedback and contributions are welcome.</p>
 <p><a href="https://github.com/zhoorta/waydesk">Source code</a> &middot; <a href="https://github.com/zhoorta/waydesk/issues">Report an issue</a></p>
 </section>
 <section class="band" id="support">

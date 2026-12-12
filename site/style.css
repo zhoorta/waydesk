@@ -383,6 +383,8 @@ body.sans .gtext pre, body.sans .gtext pre * { font-size: 11px; }
 #portal + .grid .win.card > .body, #use-cases + .grid .win.card > .body { padding: var(--s4); }
 .band ul { max-width: 70ch; padding-left: var(--s4); color: var(--muted); }
 .band .gallery { margin: var(--s4) 0; }
+.band h3 { margin: var(--s5) 0 var(--s2); }
+.band .tile p, .band .tile .cap2 { margin-top: var(--s1); }
 
 /* the buttons under the opening text */
 .actions { display: flex; flex-wrap: wrap; gap: var(--s3); margin: var(--s4) 0; }
