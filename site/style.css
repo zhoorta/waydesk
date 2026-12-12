@@ -156,7 +156,7 @@ pre code { background: none; border: 0; padding: 0; font-size: inherit; }
 .cap i:nth-child(3):hover { background: #f2b8b5; color: #400; }
 
 /* the top of the page */
-.hero { margin: var(--s7) 0 var(--s4); max-width: 70ch; }
+.hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: var(--s5); align-items: center; margin: var(--s6) 0 var(--s4); }
 .small { font-size: var(--fs-s); color: var(--muted); }
 .note { color: var(--muted); font-size: var(--fs-s); margin: var(--s2) 0 0; }
 .shot img { display: block; width: 100%; height: auto; border-radius: var(--r-win); box-shadow: 16px 24px 50px rgba(0, 0, 0, .7), 4px 6px 14px rgba(0, 0, 0, .5); }
@@ -396,3 +396,6 @@ body.sans .gtext pre, body.sans .gtext pre * { font-size: 11px; }
 .doc .grid.panels .card > .bar { display: flex; }
 .doc .grid.panels .win.card > .body { padding: var(--s4); }
 @media (min-width: 1000px) { .doc .grid.panels { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 1000px) {
+  .hero { grid-template-columns: minmax(0, 1fr); }
+}
