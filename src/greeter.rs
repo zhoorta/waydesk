@@ -63,7 +63,7 @@ impl Greeter {
     }
 
     /// One key, as an evdev code. Returns the name and password to check when the form is sent.
-    pub fn key(&mut self, code: u32, pressed: bool, layout: &str) -> Option<(String, String)> {
+    pub fn key(&mut self, code: u32, pressed: bool, layout: &'static str) -> Option<(String, String)> {
         match code {
             42 => self.shift.0 = pressed,
             54 => self.shift.1 = pressed,
@@ -127,6 +127,10 @@ impl Greeter {
     }
 
     fn enter(&mut self) -> Option<(String, String)> {
+        // The connection is about to be closed: keys that are still arriving must not try again.
+        if self.tries >= MAX_TRIES {
+            return None;
+        }
         if self.user.is_empty() {
             self.on_password = false;
         } else if !self.on_password || self.password.is_empty() {
@@ -227,10 +231,21 @@ enum Typed {
     Nothing,
 }
 
-/// What a key types in an xkb layout. The keymap is built for each key: a login is a few dozen of them.
-fn translate(layout: &str, code: u32, shift: bool, altgr: bool, caps: bool) -> Typed {
-    let ctx = xkb::Context::new(xkb::CONTEXT_NO_FLAGS);
-    let Some(keymap) = xkb::Keymap::new_from_names(&ctx, "", "", layout, "", None, xkb::COMPILE_NO_FLAGS) else { return Typed::Nothing };
+thread_local! {
+    /// One keymap per layout: building one takes milliseconds, and a client that has not signed in decides how many keys arrive.
+    static KEYMAPS: std::cell::RefCell<std::collections::HashMap<&'static str, xkb::Keymap>> = Default::default();
+}
+
+/// What a key types in an xkb layout.
+fn translate(layout: &'static str, code: u32, shift: bool, altgr: bool, caps: bool) -> Typed {
+    let keymap = KEYMAPS.with_borrow_mut(|maps| {
+        if !maps.contains_key(layout) {
+            let ctx = xkb::Context::new(xkb::CONTEXT_NO_FLAGS);
+            maps.insert(layout, xkb::Keymap::new_from_names(&ctx, "", "", layout, "", None, xkb::COMPILE_NO_FLAGS)?);
+        }
+        maps.get(layout).cloned()
+    });
+    let Some(keymap) = keymap else { return Typed::Nothing };
     let mut state = xkb::State::new(&keymap);
     let mut down = |code: u32, dir| {
         state.update_key(xkb::Keycode::new(code + 8), dir);
@@ -313,6 +328,32 @@ mod tests {
         g.key(42, false, "us");
         assert_eq!(type_keys(&mut g, &[28]), Some(("ana".into(), "abC".into())));
         assert_eq!(type_keys(&mut g, &[30, 28]), None, "keys are ignored during the check");
+    }
+
+    #[test]
+    fn a_portuguese_keyboard_types_its_symbols() {
+        let mut g = Greeter::new("", Arc::new(Never));
+        // Shift+2 is ", AltGr+2 is @, the key right of 0 is ', and the dead tilde composes with "a".
+        g.key(42, true, "pt");
+        g.key(3, true, "pt");
+        g.key(42, false, "pt");
+        g.key(100, true, "pt");
+        g.key(3, true, "pt");
+        g.key(100, false, "pt");
+        for code in [12, 39, 43, 30] {
+            g.key(code, true, "pt");
+        }
+        assert_eq!(g.user, "\"@'çã");
+    }
+
+    #[test]
+    fn no_more_passwords_are_taken_after_the_last_try() {
+        let mut g = Greeter::new("ana", Arc::new(Never));
+        for _ in 0..MAX_TRIES {
+            assert!(type_keys(&mut g, &[30, 28]).is_some());
+            g.failed("no");
+        }
+        assert_eq!(type_keys(&mut g, &[30, 28]), None);
     }
 
     #[test]

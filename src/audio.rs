@@ -31,17 +31,18 @@ pub struct Factory {
     /// With sessions of their own (the root helper starts them as the account) the sound is recorded there, in the
     /// account's PipeWire (`sessionaudio.rs`), and only relayed here; without, this process records it itself.
     slot: Option<Arc<Slot>>,
+    local: bool,
 }
 
 impl Factory {
-    /// Records in this process (one session, the whole machine's speaker).
-    pub fn new() -> Self {
-        Self::default()
+    /// Records this machine's speaker (no root helper). `slot` tells whether the client has signed in.
+    pub fn new(slot: Arc<Slot>) -> Self {
+        Self { sender: Arc::default(), slot: Some(slot), local: true }
     }
 
     /// Relays what the connection's own session records.
     pub fn remote(slot: Arc<Slot>) -> Self {
-        Self { sender: Arc::default(), slot: Some(slot) }
+        Self { sender: Arc::default(), slot: Some(slot), local: false }
     }
 }
 
@@ -67,6 +68,7 @@ impl SoundServerFactory for Factory {
             child: None,
             previous_sink: None,
             slot: self.slot.clone(),
+            local: self.local,
             remote: Arc::default(),
         })
     }
@@ -79,6 +81,8 @@ struct Handler {
     /// The default sink before the session took over, put back when the stream ends.
     previous_sink: Option<String>,
     slot: Option<Arc<Slot>>,
+    /// The sound is this machine's own, not a session process's.
+    local: bool,
     /// The session whose sound is relayed.
     remote: Arc<Mutex<Option<Arc<Link>>>>,
 }
@@ -126,7 +130,7 @@ impl RdpsndServerHandler for Handler {
     }
 
     fn start(&mut self, _format: &NegotiatedFormat) -> Result<(), Box<dyn RdpsndError>> {
-        if let Some(slot) = &self.slot {
+        if let Some(slot) = self.slot.as_ref().filter(|_| !self.local) {
             // At the login screen: the sound starts when someone has signed in.
             if slot.link().is_none() && slot.signing_in() {
                 let (slot, sender, remote) = (slot.clone(), self.sender.clone(), self.remote.clone());
@@ -142,6 +146,10 @@ impl RdpsndServerHandler for Handler {
             };
             relay(link, self.sender.clone(), &self.remote);
             return Ok(());
+        }
+        // Never this machine's sound for a client at the login screen. It stays off on that connection.
+        if self.slot.as_ref().is_some_and(|s| s.signing_in()) {
+            return Err(Box::new(io::Error::other("sound: not signed in yet")) as Box<dyn RdpsndError>);
         }
         let previous = pactl(&["get-default-sink"]).ok().map(|s| s.trim().to_owned()).filter(|s| !s.is_empty() && s != SINK);
         if previous.is_some() {

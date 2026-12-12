@@ -441,6 +441,8 @@ struct SigningIn {
     /// The whole screen has gone out as bitmaps (a client without the pipeline then gets only the form).
     bitmaps_started: bool,
     session: Option<Updates>,
+    /// No picture of the screen before this: whoever is typing has not signed in, and every picture costs the server time.
+    next_picture: tokio::time::Instant,
 }
 
 impl SigningIn {
@@ -463,6 +465,9 @@ impl SigningIn {
     }
 }
 
+/// The shortest time between two pictures of the login screen.
+const PICTURE_INTERVAL: std::time::Duration = std::time::Duration::from_millis(100);
+
 #[async_trait::async_trait]
 impl RdpServerDisplayUpdates for SigningIn {
     async fn next_update(&mut self) -> anyhow::Result<Option<DisplayUpdate>> {
@@ -471,6 +476,8 @@ impl RdpServerDisplayUpdates for SigningIn {
             if let Some(session) = self.session.as_mut() {
                 return session.next_update().await;
             }
+            // The pause between pictures comes before the look at who has signed in: a running session is taken up in no time.
+            tokio::time::sleep_until(self.next_picture).await;
             if self.handler.slot.link().is_some() && !self.handler.slot.signing_in() {
                 let mut handler = self.handler.clone();
                 let mut session = handler.session_updates()?;
@@ -502,8 +509,12 @@ impl RdpServerDisplayUpdates for SigningIn {
             };
             if let Some((revision, p)) = picture {
                 self.drawn = revision;
+                let began = tokio::time::Instant::now();
+                self.next_picture = began + PICTURE_INTERVAL;
                 if let Some((st, tuning)) = pipeline {
                     if self.send_h264(st, tuning, &p)? {
+                        // A big screen takes long to encode: leave the thread to the other connections in proportion.
+                        self.next_picture = began + PICTURE_INTERVAL.max(began.elapsed() * 8);
                         continue;
                     }
                 }
@@ -553,10 +564,21 @@ impl Handler {
         tokio::spawn(async move {
             let credentials = Credentials { username, password, domain: None };
             let accepted = matches!(validator.validate(&credentials).await, Ok(ironrdp_server::CredentialDecision::Accept));
+            // The client left while the password was being checked: start nothing for it.
+            if handler.slot.closed.load(Ordering::Acquire) {
+                return;
+            }
             let why = if !accepted {
                 Some("Wrong account or password")
             } else {
                 handler.start_session(DesktopSize { width: size.0, height: size.1 }).await;
+                if handler.slot.closed.load(Ordering::Acquire) {
+                    let link = handler.slot.link.lock().unwrap().take();
+                    if let Some(link) = link {
+                        link.shutdown().await;
+                    }
+                    return;
+                }
                 match (handler.slot.link().is_some(), handler.slot.refused.load(Ordering::Relaxed)) {
                     (true, _) => None,
                     (false, proto::REFUSED_MEMORY) => Some("The server is short of memory"),
@@ -617,7 +639,7 @@ impl RdpServerDisplay for Handler {
 
     async fn updates(&mut self) -> anyhow::Result<Box<dyn RdpServerDisplayUpdates>> {
         if self.slot.signing_in() {
-            return Ok(Box::new(SigningIn { handler: self.clone(), drawn: 0, since: std::time::Instant::now(), out: None, encoder: None, bitmaps_started: false, session: None }));
+            return Ok(Box::new(SigningIn { handler: self.clone(), drawn: 0, since: std::time::Instant::now(), out: None, encoder: None, bitmaps_started: false, session: None, next_picture: tokio::time::Instant::now() }));
         }
         Ok(Box::new(self.session_updates()?))
     }
@@ -718,7 +740,8 @@ async fn main() -> anyhow::Result<()> {
     let mut replace: Option<bool> = None;
     // Experiment: plain TLS login (the password travels inside TLS, no CredSSP/NLA). Off by default.
     let mut tls_only = false;
-    let mut login_screen = std::env::var("WAYDESK_LOGIN_SCREEN").is_ok_and(|v| v == "on" || v == "1");
+    // On by default; `--no-login-screen` or WAYDESK_LOGIN_SCREEN=off turns it off.
+    let mut login_screen = !std::env::var("WAYDESK_LOGIN_SCREEN").is_ok_and(|v| v == "off" || v == "0");
     // "file": NLA with the user:password of --credentials. "pam": the account's own password, checked through PAM,
     // over plain TLS login (see auth.rs for what that trades away).
     let mut auth_mode = "file".to_string();
@@ -801,6 +824,7 @@ async fn main() -> anyhow::Result<()> {
             // it only where reaching the port already means trust (loopback, SSH tunnel, VPN).
             "--tls-only" => tls_only = true,
             "--login-screen" => login_screen = true,
+            "--no-login-screen" => login_screen = false,
             "--auth" => auth_mode = args.next().context("--auth needs file or pam")?,
             "--no-replace" => replace = Some(false),
             "--replace" => replace = Some(true),
@@ -1209,7 +1233,7 @@ async fn serve(stream: tokio::net::TcpStream, peer: std::net::SocketAddr, common
         } else if helper.is_some() {
             Some(Box::new(audio::Factory::remote(slot.clone())) as Box<dyn ironrdp_server::SoundServerFactory>)
         } else {
-            audio_lease.is_some().then(|| Box::new(audio::Factory::new()) as Box<dyn ironrdp_server::SoundServerFactory>)
+            audio_lease.is_some().then(|| Box::new(audio::Factory::new(slot.clone())) as Box<dyn ironrdp_server::SoundServerFactory>)
         })
         .with_honor_client_desktop_size(true)
         .with_replace_on_new_connection(false)
@@ -1247,7 +1271,7 @@ async fn serve(stream: tokio::net::TcpStream, peer: std::net::SocketAddr, common
     };
     let result = tokio::select! {
         r = server.run_connection(stream) => r,
-        _ = login_deadline => Err(anyhow::anyhow!("no login within {} s", PRE_LOGIN_TIMEOUT.as_secs())),
+        _ = login_deadline => Err(anyhow::anyhow!("no login within {} s", if slot.signing_in() { LOGIN_SCREEN_TIMEOUT } else { PRE_LOGIN_TIMEOUT }.as_secs())),
     };
     egfx_state.clear_socket(); // the connection is closed
     egfx_state.close();

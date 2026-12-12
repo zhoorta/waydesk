@@ -4,7 +4,7 @@ What changed, newest first. The numbered releases are the ones in the apt reposi
 
 ## Unreleased
 
-**A login screen for clients that send no password** (`WAYDESK_LOGIN_SCREEN=on` or `--login-screen`, off by default): for Windows' `mstsc`, which does not ask for one when the server has no NLA ([issue #2](https://github.com/zhoorta/waydesk/issues/2)). The daemon draws the form itself, reads the keyboard with the client's layout and checks the password like any other login; no session starts before that. Tried with FreeRDP and with `mstsc` on Windows 11; a password saved in `mstsc` skips the screen. The form is sent over the graphics pipeline, which `mstsc` needs to show it.
+**A login screen for clients that send no password** (on by default; `WAYDESK_LOGIN_SCREEN=off` or `--no-login-screen` turns it off): for Windows' `mstsc`, which does not ask for one when the server has no NLA ([issue #2](https://github.com/zhoorta/waydesk/issues/2)). The daemon draws the form itself, reads the keyboard with the client's layout and checks the password like any other login; no session starts before that. Tried with FreeRDP and with `mstsc` on Windows 11; a password saved in `mstsc` skips the screen. The form is sent over the graphics pipeline, which `mstsc` needs to show it.
 
 **New home page.** waydesk.dev's home page is rewritten in a plainer engineering voice (British spelling), with a new title, descriptions, menu and social image. The install commands and key fingerprint are on the install page, which now covers Fedora.
 

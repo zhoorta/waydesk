@@ -221,9 +221,9 @@ the connection" for `--max-active-users`; FreeRDP shows it, tested; other client
 - **Save the password on the client.** Allow `mstsc` to save the credentials, or store them first with
   `cmdkey /generic:TERMSRV/SERVER /user:NAME /pass` (`SERVER` as it is typed in `mstsc`). A saved password is sent while
   connecting and the desktop opens directly; nothing changes on the server.
-- **A login screen on the server**, off by default: `WAYDESK_LOGIN_SCREEN=on` in `/etc/default/waydesk` (or `--login-screen`), then
-  restart `waydesk`. It appears only for a client that connects with an empty password, checks it like any other login, and no
-  session starts before that.
+- **Type it at the login screen.** The server shows one to a client that connects with an empty password, checks it like any other
+  login, and starts no session before that. It is on by default; `WAYDESK_LOGIN_SCREEN=off` in `/etc/default/waydesk` (or
+  `--no-login-screen`) and a restart of `waydesk` turn it off, and then only a saved password gets `mstsc` in.
 
 ## Who may log in
 
