@@ -2,7 +2,7 @@
 # The desktop of the Debian packages (waydesk-desktop: shell, launcher, title-bar buttons) is not part of this: a session gets plain sway
 # (/usr/share/waydesk/sway-minimal.conf) or, with WAYDESK_COMPOSITOR=hyprland, the account's own Hyprland (docs/HYPRLAND.md).
 Name:           waydesk-server
-Version:        0.6.1
+Version:        0.6.2
 # A snapshot (a build that is not a release): rpmbuild --define 'snap 20261105git1234567' makes the release 0.20261105git1234567, which sorts before 1 so that the release upgrades it.
 Release:        %{?snap:0.%{snap}}%{!?snap:1}%{?dist}
 Summary:        RDP server giving each account its own headless Wayland desktop
@@ -224,6 +224,9 @@ fi
 %config(noreplace) %{_sysconfdir}/default/waydesk-web
 
 %changelog
+* Sun Dec 13 2026 StackCare <jose@stackcare.pt> - 0.6.2-1
+- Security: the portal resets passwords only on accounts it manages; waydesk-admin users adopt (see the changelog of the project)
+
 * Sat Dec 12 2026 StackCare <jose@stackcare.pt> - 0.6.1-1
 - A login screen for clients that send no password (mstsc), on by default (see the changelog of the project)
 

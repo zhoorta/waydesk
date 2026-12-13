@@ -103,7 +103,7 @@ bob may no longer log in, and the session was ended
 ACCOUNT                UID  RDP  FLATPAK  SUDO  SHELL   DESKTOP    GPU          SESSION
 alice                 1021  yes  -        -     yes     sway       auto         running on sway
 bob                   1022  -    -        -     yes     plasma*    auto         none</code></pre>
-<p><code>users enable NAME</code> gives the right back, <code>users disable NAME --keep-session</code> leaves a running session alone, <code>users passwd NAME</code> sets a new temporary password (<code>--stdin</code> reads it from a pipe, never from an argument), <code>users admin NAME on|off</code> and <code>users sudo NAME on|off</code> change the rights, and <code>users remove NAME [--delete-home]</code> removes the account. Accounts below uid 1000 and root are never touched.</p>
+<p><code>users enable NAME</code> gives the right back, <code>users disable NAME --keep-session</code> leaves a running session alone, <code>users passwd NAME</code> sets a new temporary password (<code>--stdin</code> reads it from a pipe, never from an argument), <code>users admin NAME on|off</code> and <code>users sudo NAME on|off</code> change the rights, and <code>users remove NAME [--delete-home]</code> removes the account. <code>users adopt NAME</code> hands an account that was there before the <a href="portal.html">portal</a> over to it (<code>--cancel</code> takes it back). Accounts below uid 1000 and root are never touched.</p>
 </section>
 <section id="desktop-and-gpu-of-an-account">
 <h2>Desktop and GPU of an account</h2>

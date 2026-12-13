@@ -6,7 +6,7 @@
 # the account's own Hyprland (docs/HYPRLAND.md).
 pkgbase=waydesk-server
 pkgname=(waydesk-server waydesk-portal)
-pkgver=0.6.1
+pkgver=0.6.2
 pkgrel=1
 arch=(x86_64 aarch64)
 url='https://waydesk.stackcare.pt'

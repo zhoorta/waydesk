@@ -99,7 +99,7 @@
 </section>
 <section id="users">
 <h2>Users</h2>
-<p>The Users page makes, switches off and removes users and sets who is an administrator. <strong>Servers</strong> on a user assigns them to servers: the portal makes the account on each server through its agent, and the user opens it from <strong>My desktop</strong>, which shows one card per server with a thumbnail of the screen (and how old it is, when it is not current). The portal never takes over an account it did not make.</p>
+<p>The Users page makes, switches off and removes users and sets who is an administrator. <strong>Servers</strong> on a user assigns them to servers: the portal makes the account on each server through its agent, and the user opens it from <strong>My desktop</strong>, which shows one card per server with a thumbnail of the screen (and how old it is, when it is not current). The portal never takes over an account it did not make, unless root on that server hands it over with <code>sudo waydesk-admin users adopt NAME</code>: then assign the person of that name to the server in the portal. The adoption is used once, <code>--cancel</code> takes it back, and an app password made later replaces the account's own password. Browser desktops leave the password alone.</p>
 <p>A user's <strong>My account</strong> page changes the password, turns two-step sign-in on or off and makes an <strong>app password</strong> for an RDP client. The Windows App and Remmina log in to the server's RDP port with that password.</p>
 </section>
 <section id="adding-a-server">

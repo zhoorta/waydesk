@@ -2,7 +2,7 @@
 
 What changed, newest first. The numbered releases are the ones in the apt repository.
 
-## Unreleased · 0.6.2
+## 2026-12-13 · 0.6.2
 
 **Security: upgrade every server that is enrolled in a portal.** In 0.6.0 and 0.6.1 the portal could reset the password of an account that was on the server before it, and was sent the new password. Password reset now works only on accounts the portal made or that were handed to it. Servers without a portal are not affected.
 
