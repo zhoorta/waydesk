@@ -33,7 +33,7 @@ Tried on Windows 11 for ARM in a virtual machine, through an SSH tunnel; the VPN
 
 1. Start the tunnel in PowerShell (`ssh -N -L 13389:127.0.0.1:3389 USER@SERVER`).
 2. Press Win+R, type `mstsc`, and enter `localhost:13389` as the computer. Under *Show options*, enter the account's name.
-3. Connect and enter the password.
+3. Connect. Since 0.6.1, when `mstsc` sends no password, Waydesk shows a login screen of its own: enter the password there. Allow `mstsc` to save the credentials and it sends them while connecting, so the desktop opens directly. The login screen does not take pasted text, and `WAYDESK_LOGIN_SCREEN=off` in `/etc/default/waydesk` turns it off.
 4. The certificate warning is expected with the server's own certificate. Windows shows a SHA-1 thumbprint where Waydesk prints a SHA-256 fingerprint, so the two cannot be compared by eye: for Windows clients the practical way is the [local certificate authority](/docs/connect/#a-verifiable-certificate), imported once with `certmgr.msc` into Trusted Root Certification Authorities.
 
 ## FreeRDP on Linux {bar: terminal}
