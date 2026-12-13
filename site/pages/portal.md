@@ -39,7 +39,7 @@ The certificate is the server's own, so the browser warns on the first visit: co
 The portal's own machine is also a server in the list ("This machine"), so a single server needs nothing else.
 
 ## Users {bar: notes}
-The Users page makes, switches off and removes users and sets who is an administrator. **Servers** on a user assigns them to servers: the portal makes the account on each server through its agent, and the user opens it from **My desktop**, which shows one card per server with a thumbnail of the screen (and how old it is, when it is not current). The portal never takes over an account it did not make.
+The Users page makes, switches off and removes users and sets who is an administrator. **Servers** on a user assigns them to servers: the portal makes the account on each server through its agent, and the user opens it from **My desktop**, which shows one card per server with a thumbnail of the screen (and how old it is, when it is not current). The portal never takes over an account it did not make, unless root on that server hands it over with `sudo waydesk-admin users adopt NAME`: then assign the person of that name to the server in the portal. The adoption is used once, `--cancel` takes it back, and an app password made later replaces the account's own password. Browser desktops leave the password alone.
 
 A user's **My account** page changes the password, turns two-step sign-in on or off and makes an **app password** for an RDP client. The Windows App and Remmina log in to the server's RDP port with that password.
 

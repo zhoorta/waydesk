@@ -23,6 +23,7 @@ Packages, commands, units, ports and files of Waydesk. The short version is on [
 - `waydesk-admin users passwd NAME [--stdin]`: set a password (read from stdin, never from an argument)
 - `waydesk-admin users remove NAME [--delete-home]`: remove an account
 - `waydesk-admin users enable NAME | disable NAME [--keep-session]`: allow or stop RDP logins for an account
+- `waydesk-admin users adopt NAME [--cancel]`: let the portal manage an account that was on the server before it (or stop managing it)
 - `waydesk-admin users admin NAME on|off`: Flatpak installs without a password
 - `waydesk-admin users sudo NAME on|off`: membership of the sudo group
 - `waydesk-admin users limit NAME [show | reset | --memory SIZE] [--swap SIZE] [--cpu-weight N] [--tasks N]`: per-account ceilings
@@ -66,7 +67,7 @@ Packages, commands, units, ports and files of Waydesk. The short version is on [
 - `/etc/xdg/waydesk/sway.conf`: the session's sway config (fallback: /usr/share/waydesk/sway-minimal.conf)
 - `/usr/lib/waydesk/bin`: private sway, swaymsg and swaybar; first in the session's PATH
 - `/run/waydesk/`: helper and session sockets
-- `/etc/waydesk/agent.json`: the agent's portal address, key and pin; `/var/lib/waydesk-agent/managed`: the accounts the portal made on this server
+- `/etc/waydesk/agent.json`: the agent's portal address, key and pin; `/var/lib/waydesk-agent/managed`: the accounts the portal manages on this server (`adopt/NAME`: handed over, not yet assigned)
 - `/var/lib/waydesk-web/`: the portal's people, servers, authenticator records and audit log (`people.json`, `fleet.json`, `audit.jsonl`), all 0600
 - `/var/log/waydesk/audit.log`: the audit log (root, readable by the group `adm`); rotated weekly by `/etc/logrotate.d/waydesk`, 26 weeks kept. See "Audit log" below
 - `/etc/apt/sources.list.d/waydesk.sources`: the repository, written for the release

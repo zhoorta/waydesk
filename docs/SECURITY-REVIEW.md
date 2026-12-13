@@ -278,6 +278,14 @@ signed-in browser.
 - **A stolen server key** lets its holder pretend to be that server to the portal (answer requests, receive the app password of its people) until the server is revoked. There is no second proof such as a certificate per server.
 - **Not reviewed by someone else**, not fuzzed (the link and relay parsers are JSON and length prefixes; the daemon's side is as before).
 
+## Password reset and adopted accounts (2026-12-13)
+
+| # | Finding | Severity | Fix |
+|---|---|---|---|
+| 1 | **The portal could reset the password of any ordinary account on an enrolled server, and was sent the new one.** Finding 1 of stage 3 put the "made by the portal" check on `user_setpw` and desktops but not on `user_passwd`. A portal administrator, or whoever controls the portal, could take over such an account, an administrator's included. In 0.6.0 and 0.6.1. | High | The agent refuses `user_passwd` for an account it does not manage. Unit test `a_password_reset_is_refused_for_an_account_the_portal_does_not_manage`. |
+
+`waydesk-admin users adopt NAME` adds an account to those the portal manages. It needs root on the server and is not in the closed list, so the portal cannot ask for it. For an administrator's account it warns: the portal then reaches root through that account.
+
 ## Desktop thumbnails (2026-11-23)
 
 Added 2026-11-20 (`src/sessionshot.rs`, the agent's `shot` request, `GET /api/mine/shot`) and reviewed now by the code's author with an AI assistant; not independent. The

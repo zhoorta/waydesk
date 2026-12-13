@@ -46,7 +46,7 @@ waydesk-web people list | passwd NAME | remove NAME
 
 An administrator assigns a person to servers on the **People** page; the portal then makes the account on each server (through the server's agent), and the person
 opens it from **My desktop** (one card per server, with a thumbnail of their screen and "picture from N min ago" when it is old). A person can make an **app password** in
-My account for an RDP client (Windows App, Remmina). The portal never takes over an account it did not make.
+My account for an RDP client (Windows App, Remmina). The portal never takes over an account it did not make, unless root on that server hands it over with `sudo waydesk-admin users adopt NAME`: then assign the person of that name to the server in the portal.
 
 **Servers.** A server dials *out* to the portal; the portal needs no way into it.
 

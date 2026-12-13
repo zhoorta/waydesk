@@ -2,6 +2,12 @@
 
 What changed, newest first. The numbered releases are the ones in the apt repository.
 
+## Unreleased · 0.6.2
+
+**Security: upgrade every server that is enrolled in a portal.** In 0.6.0 and 0.6.1 the portal could reset the password of an account that was on the server before it, and was sent the new password. Password reset now works only on accounts the portal made or that were handed to it. Servers without a portal are not affected.
+
+**Use an existing account with the portal** (issue #3): on the server, `sudo waydesk-admin users adopt NAME`, then assign the person of that name to the server.
+
 ## 2026-12-12 · 0.6.1
 
 **A login screen for clients that send no password** (on by default; `WAYDESK_LOGIN_SCREEN=off` or `--no-login-screen` turns it off): for Windows' `mstsc`, which does not ask for one when the server has no NLA ([issue #2](https://github.com/zhoorta/waydesk/issues/2)). The daemon draws the form itself, reads the keyboard with the client's layout and checks the password like any other login; no session starts before that. Tried with FreeRDP and with `mstsc` on Windows 11; a password saved in `mstsc` skips the screen. The form is sent over the graphics pipeline, which `mstsc` needs to show it.

@@ -272,9 +272,9 @@ fn setup_gateway(key_path: &Path, defaults: &Path) -> Result<bool> {
 
 // ---- accounts the portal manages ----
 
-/// The accounts this agent made at the portal's request, one name per line. The portal can set the password of, and open a desktop as, only these: an
-/// account that was on the server before (a person who has their own login) is never taken over, even by a portal that asks.
-const MANAGED: &str = "/var/lib/waydesk-agent/managed";
+/// The accounts this agent made at the portal's request, or that root on this server handed over (`waydesk-admin users adopt`). The portal can set or
+/// reset the password of, and open a desktop as, only these: any other account that was on the server before is never taken over, even by a portal that asks.
+use adminaction::{ADOPT_DIR, MANAGED};
 
 fn managed_contains(path: &str, name: &str) -> bool {
     std::fs::read_to_string(path).is_ok_and(|t| t.lines().any(|l| l == name))
@@ -340,19 +340,36 @@ fn run_cli(args: &[&str]) -> Result<String> {
     Ok(String::from_utf8_lossy(&out).into_owned())
 }
 
-/// The runner's one-line answer for one action, asked on behalf of `actor` (an account of the portal's machine) from `source`.
-fn run_action(actor: &str, source: &str, action: &Value) -> Result<String> {
-    run_action_with(actor, source, action, MANAGED)
+/// Whether root has handed the account `name`, which has `uid` now, over to the portal. A file left for an account that was since removed and made
+/// again (another uid) does not count.
+fn pending_adoption(dir: &str, name: &str, uid: Option<u32>) -> bool {
+    let marker = std::fs::read_to_string(Path::new(dir).join(name)).ok();
+    uid.is_some() && marker.and_then(|m| m.trim().parse().ok()) == uid
 }
 
-fn run_action_with(actor: &str, source: &str, action: &Value, managed: &str) -> Result<String> {
+fn uid_of(name: &str) -> Option<u32> {
+    let c = std::ffi::CString::new(name).ok()?;
+    let pw = unsafe { libc::getpwnam(c.as_ptr()) };
+    (!pw.is_null()).then(|| unsafe { (*pw).pw_uid })
+}
+
+/// The runner's one-line answer for one action, asked on behalf of `actor` (an account of the portal's machine) from `source`.
+fn run_action(actor: &str, source: &str, action: &Value) -> Result<String> {
+    run_action_with(actor, source, action, MANAGED, ADOPT_DIR)
+}
+
+fn run_action_with(actor: &str, source: &str, action: &Value, managed: &str, adopt: &str) -> Result<String> {
     let parsed = adminaction::AdminAction::from_json(action).map_err(|e| anyhow::anyhow!(e))?;
-    // A chosen password only for an account this agent made for the portal.
-    if let adminaction::AdminAction::UserSetPassword { name, .. } = &parsed {
+    // A password, chosen or reset, only for an account the portal manages (a reset one is sent back to the portal).
+    if let adminaction::AdminAction::UserSetPassword { name, .. } | adminaction::AdminAction::UserPasswd { name } = &parsed {
         if !managed_contains(managed, name) {
             bail!("that account was not made by the portal, so the portal may not set its password");
         }
     }
+    // Adding an account that root has handed over: it is there already, so it is allowed to log in instead, and managed from then on.
+    let adopting = matches!(&parsed, adminaction::AdminAction::UserAdd { name } if pending_adoption(adopt, name, uid_of(name)));
+    let enable = json!({ "action": "user_enable", "name": parsed.name() });
+    let action = if adopting { &enable } else { action };
     let mut sock = std::os::unix::net::UnixStream::connect(RUNNER_SOCKET).with_context(|| format!("cannot reach {RUNNER_SOCKET}"))?;
     sock.set_read_timeout(Some(Duration::from_secs(100)))?;
     sock.set_write_timeout(Some(Duration::from_secs(10)))?;
@@ -362,10 +379,14 @@ fn run_action_with(actor: &str, source: &str, action: &Value, managed: &str) -> 
     let mut answer = String::new();
     std::io::BufReader::new(sock).take(link::MAX_ANSWER as u64).read_line(&mut answer)?;
     let v = serde_json::from_str::<Value>(answer.trim()).context("the runner's answer is not JSON")?;
-    // An account made now is one the portal manages from here on.
+    // An account made or adopted now is one the portal manages from here on.
     if let (adminaction::AdminAction::UserAdd { name }, true) = (&parsed, v["ok"] == true) {
         if let Err(e) = managed_add(managed, name) {
             eprintln!("waydesk-agent: could not record that {name} was made for the portal: {e}");
+        } else if let Err(e) = std::fs::remove_file(Path::new(adopt).join(name)) {
+            if e.kind() != std::io::ErrorKind::NotFound {
+                eprintln!("waydesk-agent: could not remove the adoption note for {name}: {e}");
+            }
         }
     }
     Ok(answer.trim().to_string())
@@ -801,17 +822,35 @@ mod tests {
         let path = dir.join("managed").to_string_lossy().into_owned();
         let setpw = json!({"action":"user_setpw","name":"alice","password":"a long enough password"});
         // alice was on the server before the portal: refused before the runner is even asked.
-        let why = run_action_with("boss", "1.2.3.4", &setpw, &path).unwrap_err().to_string();
+        let why = run_action_with("boss", "1.2.3.4", &setpw, &path, "/nonexistent").unwrap_err().to_string();
         assert!(why.contains("not made by the portal"), "{why}");
         managed_add(&path, "alice").unwrap();
         managed_add(&path, "alice").unwrap();
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "alice\n");
         assert!(managed_contains(&path, "alice") && !managed_contains(&path, "ali") && !managed_contains(&path, "bob"));
         // Now it gets as far as the runner (which is not here): the refusal is about the socket, not about the account.
-        let why = run_action_with("boss", "1.2.3.4", &setpw, &path).unwrap_err().to_string();
+        let why = run_action_with("boss", "1.2.3.4", &setpw, &path, "/nonexistent").unwrap_err().to_string();
         assert!(why.contains("cannot reach"), "{why}");
         use std::os::unix::fs::PermissionsExt as _;
         assert_eq!(std::fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o600);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_password_reset_is_refused_for_an_account_the_portal_does_not_manage() {
+        let reset = json!({"action":"user_passwd","name":"alice"});
+        let why = run_action_with("boss", "1.2.3.4", &reset, "/nonexistent", "/nonexistent").unwrap_err().to_string();
+        assert!(why.contains("not made by the portal"), "{why}");
+    }
+
+    #[test]
+    fn an_adoption_counts_only_for_the_uid_it_was_given_for() {
+        let dir = std::env::temp_dir().join(format!("wd-agent-adopt-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("alice"), "1000\n").unwrap();
+        let d = dir.to_str().unwrap();
+        assert!(pending_adoption(d, "alice", Some(1000)));
+        assert!(!pending_adoption(d, "alice", Some(1001)) && !pending_adoption(d, "alice", None) && !pending_adoption(d, "bob", Some(1000)));
         let _ = std::fs::remove_dir_all(dir);
     }
 

@@ -6,6 +6,13 @@
 
 use serde_json::{json, Value};
 
+/// The agent's record of the accounts the portal manages on this server, one name per line.
+#[allow(dead_code)] // not every program that includes this file uses it
+pub const MANAGED: &str = "/var/lib/waydesk-agent/managed";
+/// `waydesk-admin users adopt` leaves a file here per account (its name; the content is the uid) until the portal assigns it.
+#[allow(dead_code)] // not every program that includes this file uses it
+pub const ADOPT_DIR: &str = "/var/lib/waydesk-agent/adopt";
+
 /// The most a request may be (the helper protocol caps strings at 1 KiB anyway).
 pub const MAX_REQUEST: usize = 1024;
 

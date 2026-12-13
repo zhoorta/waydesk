@@ -54,7 +54,7 @@ alice                 1021  yes  -        -     yes     sway       auto         
 bob                   1022  -    -        -     yes     plasma*    auto         none
 ```
 
-`users enable NAME` gives the right back, `users disable NAME --keep-session` leaves a running session alone, `users passwd NAME` sets a new temporary password (`--stdin` reads it from a pipe, never from an argument), `users admin NAME on|off` and `users sudo NAME on|off` change the rights, and `users remove NAME [--delete-home]` removes the account. Accounts below uid 1000 and root are never touched.
+`users enable NAME` gives the right back, `users disable NAME --keep-session` leaves a running session alone, `users passwd NAME` sets a new temporary password (`--stdin` reads it from a pipe, never from an argument), `users admin NAME on|off` and `users sudo NAME on|off` change the rights, and `users remove NAME [--delete-home]` removes the account. `users adopt NAME` hands an account that was there before the [portal](portal.html) over to it (`--cancel` takes it back). Accounts below uid 1000 and root are never touched.
 
 ## Desktop and GPU of an account {bar: terminal}
 ```console

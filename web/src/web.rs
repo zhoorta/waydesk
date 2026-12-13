@@ -1251,7 +1251,7 @@ async fn people_do_inner(State(app): State<Arc<App>>, Extension(ClientAddr(peer)
                         return fail(why);
                     }
                 }
-                Err(why) if why.contains("exists already") => return fail(format!("an account named {} is already on that server and was not made by the portal; it is not taken over", req.name)),
+                Err(why) if why.contains("exists already") => return fail(format!("an account named {0} is already on that server and was not made by the portal; it is not taken over. To hand it to the portal, run on that server: sudo waydesk-admin users adopt {0}", req.name)),
                 Err(why) => return fail(why),
             }
             if req.desktop.is_some() || req.gpu.is_some() {

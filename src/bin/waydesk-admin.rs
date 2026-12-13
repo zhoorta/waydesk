@@ -30,7 +30,7 @@ use std::collections::{HashMap, HashSet};
 use std::ffi::CString;
 use std::io::{Read as _, Write as _};
 use std::os::raw::c_char;
-use std::os::unix::fs::MetadataExt as _;
+use std::os::unix::fs::{DirBuilderExt as _, MetadataExt as _};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
@@ -269,6 +269,7 @@ fn dispatch(args: &[&str], json_out: bool) -> Result<()> {
         ["users", "remove", name, rest @ ..] => users_remove(name, rest),
         ["users", "passwd", name, rest @ ..] => users_passwd(name, rest, json_out),
         ["users", "enable", name] => set_group(name, RDP_GROUP, true),
+        ["users", "adopt", name, rest @ ..] => users_adopt(name, rest),
         ["users", "disable", name, rest @ ..] => users_disable(name, rest),
         ["users", "admin", name, onoff] => set_group(name, ADMIN_GROUP, parse_onoff(onoff)?),
         ["users", "sudo", name, onoff] => users_sudo(name, parse_onoff(onoff)?),
@@ -402,6 +403,7 @@ usage: waydesk-admin users list [--json]
        waydesk-admin users remove NAME [--delete-home]
        waydesk-admin users passwd NAME [--stdin] [--json]
        waydesk-admin users enable NAME | disable NAME [--keep-session]
+       waydesk-admin users adopt NAME [--cancel]   (hand an existing account over to the portal)
        waydesk-admin users admin NAME on|off   (Flatpak installs without a password)
        waydesk-admin users sudo NAME on|off
        waydesk-admin sessions list [--json] | end NAME
@@ -580,6 +582,44 @@ fn users_sudo(name: &str, on: bool) -> Result<()> {
     set_group(name, sudo_group(), on)
 }
 
+/// Lets the portal manage an account that was on this server before it. Only root here can say so: the portal has no way to ask for this.
+fn users_adopt(name: &str, rest: &[&str]) -> Result<()> {
+    ensure!(rest.iter().all(|r| *r == "--cancel"), "unknown option for adopt");
+    require_root()?;
+    if !rest.is_empty() {
+        ensure!(valid_name(name), "{name:?} is not a valid account name");
+        forget_portal_account(name)?;
+        println!("the portal no longer manages {name}; its password and its RDP access are as they were");
+        return Ok(());
+    }
+    let a = account(name)?;
+    let dir = Path::new(adminaction::ADOPT_DIR);
+    std::fs::DirBuilder::new().recursive(true).mode(0o700).create(dir)?;
+    std::fs::write(dir.join(&a.name), format!("{}\n", a.uid))?;
+    println!("{} can now be handed to the portal: in the portal, assign the person named {} to this server.", a.name, a.name);
+    println!("The portal will then be able to open a desktop as {} and to set its password (an app password replaces the present one).", a.name);
+    if in_group(&a, sudo_group()) {
+        println!("warning: {} is an administrator (group {}), so whoever controls the portal could get root on this server through it", a.name, sudo_group());
+    }
+    Ok(())
+}
+
+/// Takes an account out of the agent's list, and drops a pending adoption.
+fn forget_portal_account(name: &str) -> Result<()> {
+    let gone = |e: std::io::Error| if e.kind() == std::io::ErrorKind::NotFound { Ok(()) } else { Err(e) };
+    std::fs::remove_file(Path::new(adminaction::ADOPT_DIR).join(name)).or_else(gone)?;
+    match std::fs::read_to_string(adminaction::MANAGED) {
+        Ok(text) => {
+            let kept: String = text.lines().filter(|l| *l != name).map(|l| format!("{l}\n")).collect();
+            if kept != text {
+                std::fs::write(adminaction::MANAGED, kept)?;
+            }
+            Ok(())
+        }
+        Err(e) => Ok(gone(e)?),
+    }
+}
+
 /// The groups `users add` puts the account in, in order: the RDP group unless `--no-rdp`, then `--admin` and `--sudo`.
 fn groups_for_add(rest: &[&str]) -> Vec<&'static str> {
     let mut v = Vec::new();
@@ -661,6 +701,8 @@ fn users_remove(name: &str, rest: &[&str]) -> Result<()> {
     run_tool("/usr/sbin/userdel", &userdel)?;
     // The account's settings and its GPU placement belong to its user id, which a new account can get again: they go with it.
     forget_account_files(a.uid, &[Path::new(configcheck::ACCOUNT_SETTINGS_DIR), Path::new(gpuplace::DIR)]);
+    // And what the portal was allowed goes by name, which a new account can get again.
+    forget_portal_account(&a.name)?;
     println!("removed {}{}", a.name, if rest.contains(&"--delete-home") { " and its home folder" } else { " (its home folder was kept)" });
     Ok(())
 }
@@ -1893,6 +1935,7 @@ fn audited(args: &[&str]) -> Option<(&'static str, Option<String>, Option<String
         // What the new password is never appears: it is not an argument, and nothing about it is written.
         ["users", "passwd", name, ..] => ("admin.user.passwd", Some(name.to_string()), None),
         ["users", "enable", name] => ("admin.user.enable", Some(name.to_string()), None),
+        ["users", "adopt", name, r @ ..] => ("admin.user.adopt", Some(name.to_string()), rest(r)),
         ["users", "disable", name, r @ ..] => ("admin.user.disable", Some(name.to_string()), rest(r)),
         ["users", "admin", name, onoff] => ("admin.group", Some(name.to_string()), Some(format!("{ADMIN_GROUP} {onoff}"))),
         ["users", "sudo", name, onoff] => ("admin.group", Some(name.to_string()), Some(format!("{} {onoff}", sudo_group()))),
